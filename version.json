@@ -1,0 +1,62 @@
+
+{
+  "product": "Nexora Tabletop",
+  "version": "3.2.0",
+  "channel": "stable",
+  "minimum_installer_version": "1.0.0",
+  "release_notes": "Atualização V3.2: correções nos sistemas de câmera e tokens e adição do sistema de Pistas 3D.",
+  "files": [
+    {
+      "name": "CAM_GUI",
+      "path": "CAM_GUI.lua"
+    },
+    {
+      "name": "CAM_SERVIDOR",
+      "path": "CAM_SERVIDOR.lua"
+    },
+    {
+      "name": "CLIMA_GUI",
+      "path": "CLIMA_GUI.lua"
+    },
+    {
+      "name": "CLIMA_SERVIDOR",
+      "path": "CLIMA_SERVIDOR.lua"
+    },
+    {
+      "name": "FICHA_GUI",
+      "path": "FICHA_GUI.lua"
+    },
+    {
+      "name": "FICHA_REGRAS",
+      "path": "FICHA_REGRAS.lua"
+    },
+    {
+      "name": "FICHA_SERVIDOR",
+      "path": "FICHA_SERVIDOR.lua"
+    },
+    {
+      "name": "INIMIGO_GUI",
+      "path": "INIMIGO_GUI.lua"
+    },
+    {
+      "name": "PISTAS_GUI",
+      "path": "PISTAS_GUI.lua"
+    },
+    {
+      "name": "TOKEN_GUI",
+      "path": "TOKEN_GUI.lua"
+    },
+    {
+      "name": "TOKEN_SERVIDOR",
+      "path": "TOKEN_SERVIDOR.lua"
+    },
+    {
+      "name": "TURNO_REGRAS",
+      "path": "TURNO_REGRAS.lua"
+    },
+    {
+      "name": "UI_KIT",
+      "path": "UI_KIT.lua"
+    }
+  ]
+}
