@@ -1,4 +1,4 @@
--- Nexora V3.2.1 - pacote completo
+-- Nexora V3.2.2 - pacote completo
 --[[
 TIPO: LocalScript
 ONDE: StarterPlayer > StarterPlayerScripts
@@ -1107,14 +1107,22 @@ function grid:params()
  local rp=RaycastParams.new();rp.FilterType=Enum.RaycastFilterType.Exclude;rp.FilterDescendantsInstances=list;rp.RespectCanCollide=false;rp.IgnoreWater=false
  return rp
 end
-function grid:plano(cam,x,y,altura,depth)
- local ray=cam:ViewportPointToRay(x,y)
- if math.abs(ray.Direction.Y)>.0001 then
-  local t=(altura-ray.Origin.Y)/ray.Direction.Y
-  if t>0 and t<math.huge then return ray.Origin+ray.Direction*t end
+function grid:plano(cam,x,y,altura,depthRef)
+  local ray=cam:ViewportPointToRay(x,y)
+  local den=ray.Direction.Y
+  local depth=depthRef or math.max(2,math.abs(cam.CFrame.Position.Y-altura)*2)
+  local finite=ray.Origin+ray.Direction*depth
+  if math.abs(den)>.08 then
+   local t=(altura-ray.Origin.Y)/den
+   if t>0 and t<math.huge then
+    local ground=ray.Origin+ray.Direction*t
+    local blend=math.clamp((math.abs(den)-.08)/.17,0,1)
+    return finite*(1-blend)+ground*blend
+   end
+  end
+  -- Horizonte usa profundidade do token, sem teto fixo de 200 studs.
+  return finite
  end
- return ray.Origin+ray.Direction*(depth or 24)
-end
 function grid:superficieCursor(cam,x,y,invertido)
  local ray=cam:ViewportPointToRay(x,y);local rp=self:params()
  local start=ray.Origin
@@ -1209,35 +1217,64 @@ local function terminarArrasto(enviar)
 	local a = arrastando
 	if not a then return end
 	arrastando = nil
-	if enviar and a.m and a.m.Parent then
+	if enviar and a.ativo and a.m and a.m.Parent then
 		log(string.format("soltei o token em %.1f, %.1f, %.1f", a.alvo.X, a.alvo.Y, a.alvo.Z))
 		pecaControl:FireServer("move", a.m, a.alvo)
 	end
 end
 
--- Arrasto absoluto: recalcula o cursor tambem quando apenas a camera muda.
+-- V3.2.2: plano estavel da V3.2, limite por gesto e clique sem deslocamento.
+local LIMITE_ARRASTO=30 -- studs a partir do inicio; Alt remove somente este limite
 local function iniciarArrasto(m,x,y,pontoPego)
  local cam=workspace.CurrentCamera
  if not cam or not selecionarToken(m) then return end
  local pe=peDaPeca(m)
  local altura=pontoPego and (pontoPego.Y-pe.Y) or 0
- local depth=(pontoPego or pe)-cam.CFrame.Position
- local anchor=grid:plano(cam,x,y,pe.Y+altura,depth.Magnitude)
- arrastando={m=m,invertido=m:GetAttribute("Invertido")==true,input=nil,alvo=pe,ultimo=0,px=x,py=y,alturaPega=altura,camada=pe.Y,depth=depth.Magnitude,offset=Vector3.new(pe.X-anchor.X,0,pe.Z-anchor.Z)}
- log("arrasto iniciado")
+ local depth=((pontoPego or pe)-cam.CFrame.Position).Magnitude
+ arrastando={m=m,invertido=m:GetAttribute("Invertido")==true,input=nil,alvo=pe,origem=pe,
+  ultimo=0,px=x,py=y,inicioX=x,inicioY=y,anteriorX=x,anteriorY=y,
+  alturaPega=altura,camada=pe.Y,planoY=pe.Y+altura,depth=depth,ativo=false}
+ log("token selecionado; arraste para mover, Alt libera distancia")
 end
 local function atualizarDestinoArrasto()
  local a=arrastando;local cam=workspace.CurrentCamera
  if not a or not cam or not a.m.Parent then return end
+ local dx,dy=a.px-a.inicioX,a.py-a.inicioY
+ if not a.ativo then
+  local threshold=a.input and a.input.UserInputType==Enum.UserInputType.Touch and 10 or 6
+  if dx*dx+dy*dy<threshold*threshold then return end
+  a.ativo=true
+ end
+ if a.px==a.anteriorX and a.py==a.anteriorY then return false end
+ local livre=UIS:IsKeyDown(Enum.KeyCode.LeftAlt) or UIS:IsKeyDown(Enum.KeyCode.RightAlt)
  local invertido=a.m:GetAttribute("Invertido")==true
- if a.invertido~=invertido then a.invertido=invertido;a.camada=peDaPeca(a.m).Y;a.alturaPega=0 end
+ if a.invertido~=invertido then
+  a.invertido=invertido;a.alvo=peDaPeca(a.m);a.camada=a.alvo.Y;a.planoY=a.camada
+  a.anteriorX,a.anteriorY=a.px,a.py
+ end
+ -- Projeta ambos os pontos com a MESMA camera e na mesma altura.
+ -- Camera Seguir nao se soma ao deslocamento e nao gera realimentacao.
+ local prev=grid:plano(cam,a.anteriorX,a.anteriorY,a.planoY,a.depth)
+ local now=grid:plano(cam,a.px,a.py,a.planoY,a.depth)
+ local point=a.alvo+Vector3.new(now.X-prev.X,0,now.Z-prev.Z)
  local surface=grid:superficieCursor(cam,a.px,a.py,invertido)
- local plane=grid:plano(cam,a.px,a.py,a.camada+a.alturaPega,a.depth)
- local point=plane+a.offset
- if surface then
-  a.alvo=Vector3.new(surface.X+a.offset.X,surface.Y+.03*(invertido and -1 or 1),surface.Z+a.offset.Z)
-  a.camada=a.alvo.Y
- else a.alvo=Vector3.new(point.X,a.camada,point.Z) end
+ local ref=a.camada
+ if livre and surface then
+  point=surface;ref=surface.Y+.03*(invertido and -1 or 1)
+ elseif surface then
+  local horizontal=Vector3.new(surface.X-point.X,0,surface.Z-point.Z).Magnitude
+  if math.abs(surface.Y-a.camada)<=grid.altura and horizontal<=.75 then
+   ref=surface.Y+.03*(invertido and -1 or 1)
+  end
+ end
+ local dest=Vector3.new(point.X,ref,point.Z)
+ if not livre then
+  local delta=dest-a.origem
+  if delta.Magnitude>LIMITE_ARRASTO then dest=a.origem+delta.Unit*LIMITE_ARRASTO end
+ end
+ a.alvo=dest;a.camada=dest.Y
+ a.anteriorX,a.anteriorY=a.px,a.py
+ a.pendente=true
 end
 local function moverArrasto(x,y)
  local a=arrastando;if not a or x~=x or y~=y then return end
@@ -1248,8 +1285,8 @@ RunService.RenderStepped:Connect(function()
  local a=arrastando
  if a then
   atualizarDestinoArrasto()
-  if a.m.Parent and os.clock()-a.ultimo>=1/30 then
-   a.ultimo=os.clock();pecaControl:FireServer("move",a.m,a.alvo)
+  if a.ativo and a.pendente and a.m.Parent and os.clock()-a.ultimo>=1/30 then
+   a.pendente=false;a.ultimo=os.clock();pecaControl:FireServer("move",a.m,a.alvo)
   end
  end
 end)
@@ -1996,7 +2033,7 @@ do
    {"R — Model 3D","Gira apenas um Model 3D selecionado em 90 graus; nao troca aparencias de imagem."},
    {"Z — Inverter","Gira o rumo 180 graus. No token de imagem, troca frente/costas da aparencia atual."},
    {"F — Iluminacao","Com a peca selecionada, liga/desliga a luz frontal de 180 graus. Em imagens, a luz segue a camera dentro do setor frontal de 180; atras volta ao rumo."},
-   {"ALT + arrastar","Aponta uma superficie visivel para trocar de andar. Sem ALT, preserva o andar e acompanha degraus."},
+   {"ALT + arrastar","Remove o limite de 30 studs por arrasto e permite apontar outro andar. Sem ALT, preserva o andar e acompanha degraus."},
    {"Camera — Frente e costas","A imagem continua em pe e acompanha a camera. Setor frontal de 180 graus mostra Frente 1/2; os 180 graus atras mostram Costas. 1/2 preservam o lado; Z inverte o rumo."},
    {"Ctrl","Nao possui mais a funcao antiga de flip/troca por imagem avulsa."},
    {"Adicionar / arrastar card","Cadastre nome e faces. Arraste o card ao mapa para colocar diretamente, sem pedidos ao Mestre. Aceita Terrain, andares e pisos sem colisao."},
@@ -2012,7 +2049,7 @@ do
    {"Defesa / Esquiva","Na aba Atributos, cada linha soma seus tres campos. Resistencias e Deslocamento ficam abaixo."},
    {"Ini — Inimigos","Mestre: fichas de inimigos em pastas coloridas com 12 cores. Clique na ficha para editar; tres pontinhos renomeiam, mudam de pasta ou excluem."},
    {"Tkn / Fic / Clima","Tkn abre o board. Fic abre a ficha; Mestre acessa fichas dos Players. Clima fica disponivel ao Mestre."},
-   {"Movimento e salvamento","Destino livre com percurso bloqueado reposiciona a peca. Sem limite de distancia no codigo. Persistencia requer DataStore ativo."},
+   {"Movimento e salvamento","Clique seleciona sem mover. Arrasto limitado a 30 studs por gesto; segure ALT para mover sem limite de distancia. Colisao ON continua bloqueando o percurso. Persistencia requer DataStore ativo."},
   }
   for i,item in ipairs(items) do
    local row=criar("Frame",{Size=UDim2.new(1,-6,0,0),AutomaticSize=Enum.AutomaticSize.Y,BackgroundColor3=COR.painel,BorderSizePixel=0,LayoutOrder=i,ZIndex=113},sc);canto(7,row)

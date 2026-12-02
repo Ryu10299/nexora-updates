@@ -124,7 +124,7 @@ selecionar.OnServerInvoke = function(p, m)
  if m == nil then liberar(p); return true end
  if typeof(m) ~= "Instance" or not m:IsA("Model") or m.Parent ~= pecasFolder then return false end
  if not podeMexer(p, m, true) then return false end
- if not ehMestre(p) and not m:GetAttribute("Revelado") and m:GetAttribute("MovimentoLivre")~=true and m:GetAttribute("Dono")~=p.UserId then return false end
+ if not ehMestre(p) and not m:GetAttribute("Revelado") and m:GetAttribute("Dono")~=p.UserId then return false end
  liberar(p)
  selecionados[p] = m
  m:SetAttribute("SelecionadorId", p.UserId); m:SetAttribute("SelecionadorNome", p.Name)
@@ -346,7 +346,7 @@ end
 local function criarPeca(p, tipo, valor, pos, w, h)
 	if #pecasFolder:GetChildren() >= LIMITE_TOTAL then return nil end
 	if contarDo(p) >= LIMITE_JOGADOR then return nil end
-	local m = montar(tipo, valor, pos, w, h, ehMestre(p), false, p.UserId)
+	local m = montar(tipo, valor, pos, w, h, false, false, p.UserId)
  m:SetAttribute("MovimentoLivre",ehMestre(p))
 	mudou = true
 	return m
@@ -511,7 +511,7 @@ local function carregar()
 
 	for _,m in ipairs(pecasFolder:GetChildren()) do
   if m:GetAttribute("Pista")~=true and papeis[tostring(m:GetAttribute("Dono"))]=="Mestre" then
-   m:SetAttribute("MovimentoLivre",true);m:SetAttribute("Revelado",true)
+   m:SetAttribute("MovimentoLivre",true)
   end
  end
  local ok2, bd = pcall(function() return store:GetAsync("boards") end)
