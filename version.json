@@ -1,10 +1,9 @@
-
 {
   "product": "Nexora Tabletop",
   "version": "3.2.3",
   "channel": "stable",
   "minimum_installer_version": "1.0.0",
-  "release_notes": "Atualização V3.2.3: correções nos sistemas gerais, além das correções pequenas de código e revisamento",
+  "release_notes": "Atualização V3.2.3: correções nos sistemas gerais, revisão de código e inclusão dos sistemas de pistas de imagem e interface responsiva.",
   "files": [
     {
       "name": "CAM_GUI",
@@ -43,6 +42,10 @@
       "path": "PISTAS_GUI.lua"
     },
     {
+      "name": "PISTA_IMAGEM",
+      "path": "PISTA_IMAGEM.lua"
+    },
+    {
       "name": "TOKEN_GUI",
       "path": "TOKEN_GUI.lua"
     },
@@ -57,6 +60,10 @@
     {
       "name": "UI_KIT",
       "path": "UI_KIT.lua"
+    },
+    {
+      "name": "UI_RESPONSIVA",
+      "path": "UI_RESPONSIVA.lua"
     }
   ]
 }
