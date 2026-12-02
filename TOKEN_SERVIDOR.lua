@@ -1,4 +1,4 @@
--- Nexora V3.1 - pacote completo
+-- Nexora V3.2.3 - pacote completo
 --[[
 TIPO: Script
 ONDE: ServerScriptService
@@ -144,7 +144,7 @@ local function normalizar(id)
 	return "rbxassetid://" .. num
 end
 
--- Catalogo V2: definicoes independentes das pecas colocadas no mapa.
+-- Catalogo V3.2.3: definicoes independentes das pecas colocadas no mapa.
 local function encontrarToken(p, id)
  if type(id)~="string" then return nil end
  for _,t in ipairs(boardDe(p).tokens) do if t.id==id then return t end end
@@ -192,6 +192,13 @@ local function limparPista(m)
   if o:IsA("BasePart") then o.CanCollide=false;o.CanTouch=false;o.CanQuery=false
   elseif o:IsA("Sound") or o:IsA("ClickDetector") or o:IsA("ProximityPrompt") then o:Destroy() end
  end
+end
+local function criarPistaImagem(nome,frente,tras)
+ local mod=script.Parent:FindFirstChild("PistaImagem")
+ if not mod then warn("[Nexora] Instale o ModuleScript PistaImagem em ServerScriptService.");return nil end
+ local ok,m=pcall(function() return require(mod).criar(nome,frente,tras) end)
+ if not ok then warn("[Nexora] PistaImagem: "..tostring(m));return nil end
+ return m
 end
 local function carregarAsset(id)
  local ok,m=pcall(function() return game:GetService("AssetService"):LoadAssetAsync(id) end)
@@ -406,7 +413,7 @@ local function serializarPecas()
      aparencia=m:GetAttribute("Aparencia") or 1,invertido=m:GetAttribute("Invertido")==true,
      rotacaoInicial=m:GetAttribute("RotacaoInicial") or m:GetAttribute("RotacaoY") or 0,
      rotacao=tonumber(m:GetAttribute("RotacaoY")) or 0,
-     livre=m:GetAttribute("MovimentoLivre")==true,colisao=m:GetAttribute("Colisao")==true,
+     livre=m:GetAttribute("MovimentoLivre")==true,colisao=m:GetAttribute("Colisao")==true,travado=m:GetAttribute("Travado")==true,
      pista=m:GetAttribute("Pista")==true,pistaId=m:GetAttribute("PistaId"),
 					r = m:GetAttribute("Revelado") == true,
 					l = m:GetAttribute("Luz") == true,
@@ -429,7 +436,9 @@ local function salvar(agora)
 	pcall(function()
 		store:SetAsync("tabuleiro", { v = 2, pecas = serializarPecas() })
   local catalogo={};for _,m in ipairs(pastaPistas():GetChildren()) do
-   local id=tonumber(m:GetAttribute("AssetId"));if id then table.insert(catalogo,{nome=m.Name,id=id}) end
+   if m:GetAttribute("ImagemPista")==true then
+    table.insert(catalogo,{nome=m.Name,imagem=true,frente=m:GetAttribute("Frente"),tras=m:GetAttribute("Tras")})
+   else local id=tonumber(m:GetAttribute("AssetId"));if id then table.insert(catalogo,{nome=m.Name,id=id}) end end
   end
   store:SetAsync("catalogoPistas",catalogo)
   local modelos={};for _,m in ipairs(pastaObjetos():GetChildren()) do
@@ -466,7 +475,10 @@ local function carregar()
  if okcat and type(cat)=="table" then
   for i,v in ipairs(cat) do
    if i>300 then break end
-   if type(v)=="table" and type(v.nome)=="string" and #v.nome<=48 and tonumber(v.id) and not pastaPistas():FindFirstChild(v.nome) then
+   if type(v)=="table" and type(v.nome)=="string" and #v.nome<=48 and v.imagem==true and not pastaPistas():FindFirstChild(v.nome) then
+    local f,t=normalizar(v.frente),normalizar(v.tras)
+    if f and t then local m=criarPistaImagem(v.nome,f,t);if m then m.Parent=pastaPistas() end end
+   elseif type(v)=="table" and type(v.nome)=="string" and #v.nome<=48 and tonumber(v.id) and not pastaPistas():FindFirstChild(v.nome) then
     local ok,model=carregarAsset(tonumber(v.id))
     if ok and model then
      limparPista(model)
@@ -483,7 +495,7 @@ local function carregar()
 			local w = tonumber(it.w) or PECA_W
 			local h = tonumber(it.h) or PECA_H
 			local m=montar(tipo, it.v or "", pos, w, h, it.r == true, it.l == true, tonumber(it.d) or 0)
-   m:SetAttribute("MovimentoLivre",it.livre==true);m:SetAttribute("Colisao",it.colisao==true)
+   m:SetAttribute("MovimentoLivre",it.livre==true);m:SetAttribute("Colisao",it.colisao==true);m:SetAttribute("Travado",it.travado==true)
    if it.profundidade then m:SetAttribute("D",tonumber(it.profundidade)) end
    m:SetAttribute("Invertido",it.invertido==true)
    if it.invertido==true then local base=m:FindFirstChild("Base");base.CFrame=CFrame.new(pos.X,pos.Y-BASE_ALT/2,pos.Z)*CFrame.Angles(0,0,math.pi/2) end
@@ -819,10 +831,22 @@ pecaControl.OnServerEvent:Connect(function(p, acao, a, b, c)
   mudou=true;return
  end
 
+ if acao=="resize" or acao=="rotate" or acao=="turn" or acao=="inverter" then
+  local m=pecaDoCliente(p,a)
+  if m and m:GetAttribute("Travado")==true then return end
+ end
  if acao=="move" then
   local m=pecaDoCliente(p,a);local pos=posicaoOk(b)
-  if not m or not pos or not podeMexer(p,m,true) or m:GetAttribute("SelecionadorId")~=p.UserId then return end
+  if not m or not pos or m:GetAttribute("Travado")==true or not podeMexer(p,m,true) or m:GetAttribute("SelecionadorId")~=p.UserId then return end
   movimentacoes[p]={m=m,alvo=pos};mudou=true;return
+ end
+ if acao=="travar" then
+  local m=pecaDoCliente(p,a)
+  if not m or m:GetAttribute("Tipo")~="obj" or (not ehMestre(p) and not podeMexer(p,m,true)) then return end
+  m:SetAttribute("Travado",not (m:GetAttribute("Travado")==true))
+  -- Cancela inclusive movimento ja recebido antes do clique em Travar.
+  for pl,estado in pairs(movimentacoes) do if estado.m==m then movimentacoes[pl]=nil end end
+  mudou=true;return
  end
  if acao=="colisao" then
   local m=pecaDoCliente(p,a)
@@ -996,11 +1020,23 @@ pecaControl.OnServerEvent:Connect(function(p, acao, a, b, c)
    local nome=tostring(a.nome or ""):gsub("^%s+",""):gsub("%s+$","")
    local num=tonumber(tostring(a.id or ""):match("(%d+)"))
    local function erro(t) pecaAviso:FireClient(p,{erro=t,pistaErro=true}) end
-   if nome=="" or #nome>48 or not num then erro("Informe nome de ate 48 caracteres e ID valido.");return end
+   if nome=="" or #nome>48 then erro("Informe nome de ate 48 caracteres.");return end
+   local frente=normalizar(a.frente);local tras=normalizar(a.tras)
+   if not num and (not frente or not tras) then erro("Informe Frente e Tras, ou ID de modelo.");return end
+   if num and (frente or tras) then erro("Escolha imagens OU modelo; nao use os dois.");return end
    if #bd.pistas>=60 then erro("Limite de 60 pistas.");return end
    for _,v in ipairs(bd.pistas) do if v.nome==nome then erro("Ja existe uma pista com esse nome.");return end end
    local pasta=pastaPistas();if not pasta then erro("Pasta Pistas indisponivel.");return end
    if pasta:FindFirstChild(nome) then erro("Ja existe um modelo com esse nome.");return end
+   if not num then
+    frente=resolverImagem(frente);tras=resolverImagem(tras)
+    local pacote=criarPistaImagem(nome,frente,tras)
+    if not pacote then erro("Instale PistaImagem em ServerScriptService.");return end
+    if not ehMestre(p) or not p.Parent or pasta:FindFirstChild(nome) or #bd.pistas>=60 then pacote:Destroy();erro("Cadastro cancelado.");return end
+    pacote.Parent=pasta
+    table.insert(bd.pistas,{id="PST_"..HttpService:GenerateGUID(false),nome=nome,modelo=nome,tipo="imagem",frente=frente,tras=tras})
+    mudou=true;local d=dadosDe(p);d.pistaOk=nome;pecaAviso:FireClient(p,d);return
+   end
    local ok,info=pcall(function() return game:GetService("MarketplaceService"):GetProductInfo(num) end)
    if ok and info and info.AssetTypeId~=Enum.AssetType.Model.Value then erro("Use o ID de um modelo 3D da Creator Store.");return end
    local certo,pacote=carregarAsset(num)
@@ -1069,7 +1105,7 @@ end
 RunService.Heartbeat:Connect(function(dt)
  for p,estado in pairs(movimentacoes) do
   local m=estado.m
-  if not p.Parent or not m or not m.Parent or m:GetAttribute("SelecionadorId")~=p.UserId or not podeMexer(p,m,true) then movimentacoes[p]=nil
+  if not p.Parent or not m or not m.Parent or m:GetAttribute("SelecionadorId")~=p.UserId or m:GetAttribute("Travado")==true or not podeMexer(p,m,true) then movimentacoes[p]=nil
   else
    local base=m:FindFirstChild("Base")
    if base then
@@ -1104,7 +1140,7 @@ end)
 
 carregar()
 
-remotes:SetAttribute("NexoraTokenVersao","3.2.1")
+remotes:SetAttribute("NexoraTokenVersao","3.2.3")
 print("[OrdemP] TokenServer pronto (" .. #pecasFolder:GetChildren() .. " pecas no mapa)")
 if not temStore then
 	print("[OrdemP] TokenServer: ligue Enable Studio Access to API Services pra salvar")

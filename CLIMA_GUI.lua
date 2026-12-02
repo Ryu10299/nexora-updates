@@ -1,4 +1,4 @@
--- Nexora V3.1 - pacote completo
+-- Nexora V3.2.3 - pacote completo
 --[[
 TIPO: LocalScript
 ONDE: StarterPlayer > StarterPlayerScripts
@@ -124,7 +124,7 @@ local btn = criar("TextButton", {
 	ZIndex = 10,
 	Visible = false, -- so aparece se o jogador escolher "Mestre"
 }, gui)
-criar("UICorner", { CornerRadius = UDim.new(1, 0) }, btn)
+criar("UICorner", { CornerRadius = UDim.new(0, 8) }, btn)
 local bordaBtn = criar("UIStroke", { Color = COR.CIANO, Thickness = 2, Transparency = 0.2 }, btn)
 TweenService:Create(bordaBtn, TweenInfo.new(1.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
 	{ Transparency = 0.6 }):Play()
@@ -137,8 +137,8 @@ local board = criar("Frame", {
 	Name = "BoardClima",
 	-- celular: encostado no canto inferior direito e crescendo pra cima,
 	-- assim nunca sai cortado embaixo nem cobre os botoes Clima/Fic/Tkn.
-	AnchorPoint = isMobile and Vector2.new(1, 1) or Vector2.new(1, 0),
-	Position = isMobile and UDim2.new(1, -8, 1, -8) or UDim2.new(1, -(MARG + BTN + 10), 0, TOPO),
+	AnchorPoint = Vector2.new(0, .5),
+	Position = UDim2.new(0, 12, .5, 0),
 	Size = UDim2.fromOffset(largura, 0),
 	BackgroundColor3 = COR.FUNDO,
 	BackgroundTransparency = 0.03,
@@ -204,7 +204,7 @@ local function linha(ordem, id, texto, cor)
 		BorderSizePixel = 0,
 		ZIndex = 23,
 	}, row)
-	criar("UICorner", { CornerRadius = UDim.new(1, 0) }, dot)
+	criar("UICorner", { CornerRadius = UDim.new(0, 8) }, dot)
 	criar("TextLabel", {
 		BackgroundTransparency = 1,
 		Position = UDim2.fromOffset(24, 0),
@@ -284,7 +284,7 @@ criar("Frame", {
 	BackgroundColor3 = COR.AZUL, BackgroundTransparency = 0.55, BorderSizePixel = 0, ZIndex = 22,
 }, conteudo)
 
--- Anacronismo: passagem temporal rapida (manha -> noite, sem nevoa).
+-- Anacronismo: ciclo temporal de 5 segundos (manha -> noite, com nevoa opcional).
 local anacRow = novaRow("Item_Anacronismo", 12, isMobile and 40 or 46)
 local anacStroke = criar("UIStroke", { Color = COR.CIANO, Thickness = 1, Transparency = 0.75 }, anacRow)
 local anacDot = criar("Frame", {
@@ -296,7 +296,7 @@ local anacDot = criar("Frame", {
 	BorderSizePixel = 0,
 	ZIndex = 23,
 }, anacRow)
-criar("UICorner", { CornerRadius = UDim.new(1, 0) }, anacDot)
+criar("UICorner", { CornerRadius = UDim.new(0, 8) }, anacDot)
 criar("TextLabel", {
 	BackgroundTransparency = 1,
 	Position = UDim2.fromOffset(24, 3),
@@ -314,7 +314,7 @@ criar("TextLabel", {
 	Position = UDim2.fromOffset(24, 17),
 	Size = UDim2.new(1, -100, 0, 14),
 	Font = Enum.Font.Gotham,
-	Text = "passagem temporal rapida",
+	Text = "ciclo temporal de 5 segundos",
 	TextColor3 = COR.APAGADO,
 	TextSize = isMobile and 9 or 10,
 	TextTruncate = Enum.TextTruncate.AtEnd,
@@ -367,14 +367,6 @@ local function destacar(id)
 end
 
 local function atualizarNevoa()
-	if emSangue then
-		nevoaSelo.Text = "NA CENA"
-		nevoaSelo.TextColor3 = COR.VERMELHO
-		nevoaSelo.BackgroundColor3 = Color3.fromRGB(70, 16, 20)
-		nevoaStroke.Color = COR.VERMELHO
-		nevoaStroke.Transparency = 0.4
-		return
-	end
 	if nevooLigada then
 		nevoaSelo.Text = "ON"
 		nevoaSelo.TextColor3 = COR.CIANO
@@ -476,7 +468,7 @@ for chave, l in pairs(linhas) do
 end
 
 nevoaRow.Activated:Connect(function()
-	if emSangue then return end
+
 	nevooLigada = not nevooLigada
 	atualizarNevoa()
 	enviar("Nevoa", nevooLigada)
@@ -498,6 +490,9 @@ local permissaoMestre = false -- so o Mestre pode ver/usar o Clima
 local function altura()
 	local h = layout.AbsoluteContentSize.Y + 20
 	if h < 110 then h = 110 end
+ local cam=workspace.CurrentCamera;local vp=cam and cam.ViewportSize or Vector2.new(1280,720)
+ local scale=board:FindFirstChildOfClass("UIScale") or criar("UIScale",{Scale=1},board)
+ scale.Scale=math.min(1,(vp.Y-24)/h,(vp.X-24)/largura)
 	return h
 end
 
@@ -570,7 +565,7 @@ local btnFic = criar("TextButton", {
 	ZIndex = 10,
 	Visible = false,
 }, gui)
-criar("UICorner", { CornerRadius = UDim.new(1, 0) }, btnFic)
+criar("UICorner", { CornerRadius = UDim.new(0, 8) }, btnFic)
 local bordaFic = criar("UIStroke", { Color = COR.ROXO, Thickness = 2, Transparency = 0.2 }, btnFic)
 TweenService:Create(bordaFic, TweenInfo.new(1.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
 	{ Transparency = 0.6 }):Play()

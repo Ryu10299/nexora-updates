@@ -1,4 +1,4 @@
--- Nexora V3.1 | Script: CamServer em ServerScriptService
+-- Nexora V3.2.3 | Script: CamServer em ServerScriptService
 -- Permissoes e personagem no servidor; somente o Mestre lider envia o enquadramento.
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
@@ -13,6 +13,9 @@ end
 local control=remote("Control","RemoteFunction")
 local stateEvent=remote("Estado","RemoteEvent")
 local frameEvent=remote("Enquadramento","RemoteEvent")
+local avatarEvent=remote("AvatarPose","RemoteEvent")
+local avatarPose={}
+local avatarClock={}
 local playersOn=false
 local lider=nil
 local livres={}
@@ -45,6 +48,7 @@ local function ocultar(p)
   local rec=backup.props
   if o:IsA("BasePart") then
    definir(rec,o,"Transparency",1)
+   definir(rec,o,"CanCollide",false);definir(rec,o,"CanTouch",false)
    if o.Name=="HumanoidRootPart" then definir(rec,o,"Anchored",true) end
   elseif o:IsA("Decal") or o:IsA("Texture") then definir(rec,o,"Transparency",1)
   elseif o:IsA("ParticleEmitter") or o:IsA("Trail") or o:IsA("Beam") or o:IsA("BillboardGui") then definir(rec,o,"Enabled",false)
@@ -76,7 +80,32 @@ local function divulgar()
   stateEvent:FireClient(p,snapshot(p))
  end
 end
-control.OnServerInvoke=function(p,acao,value)
+local function valido(cf)
+ if typeof(cf)~="CFrame" then return false end
+ for _,v in ipairs({cf:GetComponents()}) do if v~=v or math.abs(v)==math.huge then return false end end
+ return cf.Position.Magnitude<1000000
+end
+local function acompanhar(p,cf)
+ if not valido(cf) then return false end
+ local char=p.Character;local root=char and char:FindFirstChild("HumanoidRootPart")
+ if not root then return false end
+ -- O avatar fica oculto e ancorado no servidor, acompanhando o ponto da camera.
+ root.CFrame=CFrame.new(cf.Position)*CFrame.Angles(0,select(2,cf:ToOrientation()),0)
+ root.AssemblyLinearVelocity=Vector3.new();root.AssemblyAngularVelocity=Vector3.new()
+ avatarPose[p]=cf
+ return true
+end
+local function finalizarPose(p,cf)
+ if valido(cf) then acompanhar(p,cf) elseif avatarPose[p] then acompanhar(p,avatarPose[p]) end
+end
+avatarEvent.OnServerEvent:Connect(function(p,cf)
+ local m=modo(p)
+ if m~="livre" and m~="lider" then return end
+ if not valido(cf) then return end
+ local now=os.clock();if now-(avatarClock[p] or 0)<1/25 then return end
+ avatarClock[p]=now;acompanhar(p,cf)
+end)
+control.OnServerInvoke=function(p,acao,value,cfFinal)
  if acao=="dados" then return snapshot(p) end
  local papel=p:GetAttribute("NexoraPapel")
  if papel~="Mestre" and papel~="Player" then return {erro="Escolha seu papel."} end
@@ -87,24 +116,28 @@ control.OnServerInvoke=function(p,acao,value)
  elseif acao=="seguir" then
   if not mestre(p) or type(value)~="boolean" then return {erro="Somente o Mestre controla Seguir Camera."} end
   if lider and lider~=p then return {erro="Outro Mestre esta controlando a camera compartilhada."} end
+  if value==false and lider==p then
+   finalizarPose(p,cfFinal)
+   if valido(cfFinal) then for _,pl in ipairs(Players:GetPlayers()) do if pl~=p and modo(pl)=="seguir" then acompanhar(pl,cfFinal) end end end
+  end
   livres={};lider=value and p or nil;lastPose=nil;lastFrame=0
  elseif acao=="livre" then
   if not mestre(p) and not playersOn then return {erro="Camera livre desativada pelo Mestre."} end
   if lider then
    if lider~=p then return {erro="A camera esta seguindo o Mestre."} end
-   lider=nil;livres={};lastPose=nil
-  else livres[p]=not livres[p] or nil end
+   finalizarPose(p,cfFinal);lider=nil;livres={};lastPose=nil
+  else
+   if livres[p] then finalizarPose(p,cfFinal) end
+   livres[p]=not livres[p] or nil
+  end
  else return {erro="Acao invalida."} end
  divulgar();return snapshot(p)
-end
-local function valido(cf)
- if typeof(cf)~="CFrame" then return false end
- for _,v in ipairs({cf:GetComponents()}) do if v~=v or math.abs(v)==math.huge then return false end end
- return cf.Position.Magnitude<1000000
 end
 frameEvent.OnServerEvent:Connect(function(p,cf,fov)
  if p~=lider or not mestre(p) or not valido(cf) then return end
  local now=os.clock();if now-lastFrame<1/25 then return end;lastFrame=now
+ acompanhar(p,cf)
+ for _,pl in ipairs(Players:GetPlayers()) do if pl~=p and modo(pl)=="seguir" then acompanhar(pl,cf) end end
  lastPose=cf;lastFov=math.clamp(tonumber(fov) or 70,1,150)
  if lastFov~=lastFov then lastFov=70 end
  for _,pl in ipairs(Players:GetPlayers()) do if pl~=p then frameEvent:FireClient(pl,lastPose,lastFov) end end
@@ -123,10 +156,10 @@ local function ligar(p)
 end
 Players.PlayerAdded:Connect(ligar)
 Players.PlayerRemoving:Connect(function(p)
- restaurar(p);livres[p]=nil
+ restaurar(p);livres[p]=nil;avatarPose[p]=nil;avatarClock[p]=nil
  if lider==p then lider=nil;livres={};lastPose=nil end
  divulgar()
 end)
 for _,p in ipairs(Players:GetPlayers()) do ligar(p) end
 game:BindToClose(function() for p in pairs(backups) do restaurar(p) end end)
-print("[Nexora] CamServer V3.1 pronto")
+print("[Nexora] CamServer V3.2.3 pronto")

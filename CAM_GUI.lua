@@ -1,4 +1,4 @@
--- Nexora V3.1 | LocalScript: CamGui em StarterPlayer > StarterPlayerScripts
+-- Nexora V3.2.3 | LocalScript: CamGui em StarterPlayer > StarterPlayerScripts
 -- Barra rapida pequena ao lado de Guide; board CAM com Balancar e Zoom.
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
@@ -11,7 +11,8 @@ if not rem then warn("[Nexora] CamGui: instale CamServer.");return end
 local control=rem:WaitForChild("Control",10)
 local stateEvent=rem:WaitForChild("Estado",10)
 local frameEvent=rem:WaitForChild("Enquadramento",10)
-if not control or not stateEvent or not frameEvent then warn("[Nexora] CamGui: canais de camera indisponiveis.");return end
+local avatarEvent=rem:WaitForChild("AvatarPose",10)
+if not control or not stateEvent or not frameEvent or not avatarEvent then warn("[Nexora] CamGui: canais de camera indisponiveis.");return end
 local old=pg:FindFirstChild("NexoraCamGui");if old then old:Destroy() end
 local function make(cl,props,parent)
  local o=Instance.new(cl);for k,v in pairs(props) do o[k]=v end;o.Parent=parent;return o
@@ -26,7 +27,7 @@ end
 --==============================================================
 -- BOARD CAM (Mestre): Players / Livre / Seguir / Balancar / Zoom
 --==============================================================
-local board=make("Frame",{Name="BoardCam",AnchorPoint=Vector2.new(1,0),Position=UDim2.new(1,-78,0,210),Size=UDim2.fromOffset(248,312),BackgroundColor3=C.bg,BorderSizePixel=0,Visible=false},gui)
+local board=make("Frame",{Name="BoardCam",AnchorPoint=Vector2.new(0,.5),Position=UDim2.new(1,-78,0,210),Size=UDim2.fromOffset(248,312),BackgroundColor3=C.bg,BorderSizePixel=0,Visible=false},gui)
 make("UICorner",{CornerRadius=UDim.new(0,10)},board)
 make("UIStroke",{Color=C.cyan,Thickness=1.5},board)
 make("TextLabel",{Position=UDim2.fromOffset(12,8),Size=UDim2.new(1,-52,0,24),Text="CAMERA",TextColor3=C.cyan,TextSize=16,Font=Enum.Font.GothamBold,BackgroundTransparency=1},board)
@@ -39,7 +40,7 @@ local status=make("TextLabel",{Position=UDim2.fromOffset(12,246),Size=UDim2.new(
 local rapida=make("Frame",{Name="CamRapida",AnchorPoint=Vector2.new(0,1),Position=UDim2.new(0,94,1,-14),Size=UDim2.fromOffset(244,32),BackgroundColor3=C.bg,BackgroundTransparency=0.06,BorderSizePixel=0,Visible=false},gui)
 make("UICorner",{CornerRadius=UDim.new(0,10)},rapida)
 make("UIStroke",{Color=C.cyan,Thickness=1,Transparency=.35},rapida)
-local lblVel=make("TextLabel",{Position=UDim2.fromOffset(4,0),Size=UDim2.fromOffset(58,32),Text="V25 Z70",TextColor3=C.cyan,TextSize=10,Font=Enum.Font.GothamBold,BackgroundTransparency=1,TextWrapped=true},rapida)
+local lblVel=make("TextLabel",{Position=UDim2.fromOffset(4,0),Size=UDim2.fromOffset(58,32),Text="V3.2.3 Z70",TextColor3=C.cyan,TextSize=10,Font=Enum.Font.GothamBold,BackgroundTransparency=1,TextWrapped=true},rapida)
 
 --==============================================================
 -- ESTADO
@@ -59,6 +60,8 @@ local touchLast=nil
 local targetPose=nil
 local targetFov=70
 local lastSend=0
+local lastAvatarSend=0
+local lastBasePose=nil
 local bPlayers,bLivre,bSeguir,bBalanco,lblZoom,barra,barraFill,zMenos,zMais,bSair
 local function mobile() return UIS.TouchEnabled==true and UIS.KeyboardEnabled~=true end
 local function mestre() return p:GetAttribute("NexoraPapel")=="Mestre" end
@@ -70,6 +73,7 @@ local function iniciar()
  local cam=workspace.CurrentCamera;if not cam or saved then return end
  saved={cam=cam,tipo=cam.CameraType,subject=cam.CameraSubject,cf=cam.CFrame,focus=cam.Focus,fov=cam.FieldOfView,mouse=UIS.MouseBehavior,icon=UIS.MouseIconEnabled}
  pos=cam.CFrame.Position
+ lastBasePose=cam.CFrame;lastAvatarSend=0
  pitch,yaw,roll=cam.CFrame:ToOrientation()
  roll=math.clamp(roll,-math.pi,math.pi)
  zoom=math.clamp(cam.FieldOfView,1,150)
@@ -81,7 +85,7 @@ local function terminar()
  local cam=workspace.CurrentCamera
  UIS.MouseBehavior=saved.mouse;UIS.MouseIconEnabled=saved.icon
  if cam then
-  cam.CFrame=saved.cf;cam.Focus=saved.focus;cam.FieldOfView=saved.fov
+  cam.CFrame=lastBasePose or cam.CFrame;cam.Focus=cam.CFrame*CFrame.new(0,0,-20);cam.FieldOfView=saved.fov
   local subject=saved.subject
   if not subject or not subject.Parent then subject=p.Character and p.Character:FindFirstChildOfClass("Humanoid") end
   cam.CameraSubject=subject;cam.CameraType=saved.tipo
@@ -105,7 +109,8 @@ local function aplicar(d)
  status.Text=""
 end
 local function invoke(acao,v)
- local ok,d=pcall(function() return control:InvokeServer(acao,v) end)
+ local final=controlador() and (lastBasePose or (workspace.CurrentCamera and workspace.CurrentCamera.CFrame)) or nil
+ local ok,d=pcall(function() return control:InvokeServer(acao,v,final) end)
  if ok then aplicar(d) else status.Text="Servidor de camera indisponivel.";warn("[Nexora] Camera: "..tostring(d)) end
 end
 bPlayers=btn(board,"CamPlayers","Players: OFF",UDim2.fromOffset(12,40),UDim2.new(1,-24,0,34),function() invoke("players",not state.players) end)
@@ -113,7 +118,7 @@ bLivre=btn(board,"CamLivre","Camera Livre: OFF",UDim2.fromOffset(12,80),UDim2.ne
 bSeguir=btn(board,"CamSeguir","Seguir Camera: OFF",UDim2.fromOffset(12,120),UDim2.new(1,-24,0,34),function() invoke("seguir",not state.seguir) end)
 
 -- Balancar: barra 0% a 100%
-bBalanco=make("TextLabel",{Position=UDim2.fromOffset(12,158),Size=UDim2.new(1,-24,0,16),Text="Balancar 0%",TextColor3=C.cyan,TextSize=11,Font=Enum.Font.GothamBold,BackgroundTransparency=1,TextXAlignment=Enum.TextXAlignment.Left},board)
+bBalanco=make("TextLabel",{Position=UDim2.fromOffset(12,158),Size=UDim2.new(1,-24,0,16),Text="Respirar 0%",TextColor3=C.cyan,TextSize=11,Font=Enum.Font.GothamBold,BackgroundTransparency=1,TextXAlignment=Enum.TextXAlignment.Left},board)
 barra=make("TextButton",{Name="BarraBalanco",Position=UDim2.fromOffset(12,176),Size=UDim2.new(1,-24,0,16),Text="",AutoButtonColor=false,BackgroundColor3=C.card,BorderSizePixel=0},board)
 make("UICorner",{CornerRadius=UDim.new(0,8)},barra)
 barraFill=make("Frame",{Name="Preenchimento",Position=UDim2.fromOffset(0,0),Size=UDim2.new(0,0,1,0),BackgroundColor3=C.cyan,BorderSizePixel=0},barra)
@@ -160,14 +165,16 @@ local function layout()
  local cam=workspace.CurrentCamera;if not cam then return end
  local vp=cam.ViewportSize;local compact=vp.X<900 or vp.Y<620
  local lado=compact and 38 or 54;local marg=compact and 10 or 14;local topo=compact and 12 or 18
- board.Position=UDim2.new(1,-marg-lado-10,0,math.max(8,math.min(topo+3*(lado+10),vp.Y-330)))
- board.Size=UDim2.fromOffset(math.min(248,vp.X-lado-marg-24),312)
+ board.Position=UDim2.new(0,12,.5,0)
+ board.Size=UDim2.fromOffset(248,312)
+ local scale=board:FindFirstChildOfClass("UIScale") or make("UIScale",{Scale=1},board)
+ scale.Scale=math.min(1,(vp.X-24)/248,(vp.Y-24)/312)
  rapida.Position=UDim2.new(0,14+72+8,1,-14)
  rapida.Size=UDim2.fromOffset(math.min(244,vp.X-104),32)
 end
 layout();if workspace.CurrentCamera then workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(layout) end
 UIS.InputBegan:Connect(function(input,processed)
- if _G.Nexora_PistaAberta then return end
+ if _G.Nexora_PistaAberta or _G.Nexora_UIBloqueada or _G.Nexora_MovendoPeca then return end
  if not controlador() or processed or UIS:GetFocusedTextBox() then return end
  if input.UserInputType==Enum.UserInputType.Keyboard then
   if input.KeyCode==Enum.KeyCode.Escape then if state.modo=="lider" then invoke("seguir",false) else invoke("livre") end;return end
@@ -175,7 +182,7 @@ UIS.InputBegan:Connect(function(input,processed)
   keys[input.KeyCode]=true
  elseif input.UserInputType==Enum.UserInputType.MouseButton2 then
   mouseLook=true;UIS.MouseBehavior=Enum.MouseBehavior.LockCurrentPosition;UIS.MouseIconEnabled=false
- elseif input.UserInputType==Enum.UserInputType.Touch and mobile() then
+ elseif input.UserInputType==Enum.UserInputType.Touch and mobile() and not _G.Nexora_TokenSelecionado then
   lookTouch=input;touchLast=input.Position
  end
 end)
@@ -186,7 +193,7 @@ UIS.InputEnded:Connect(function(input)
  if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then arrastandoBarra=false end
 end)
 UIS.InputChanged:Connect(function(input,processed)
- if _G.Nexora_PistaAberta then return end
+ if _G.Nexora_PistaAberta or _G.Nexora_UIBloqueada or _G.Nexora_MovendoPeca then return end
  if arrastandoBarra and (input.UserInputType==Enum.UserInputType.MouseMovement or input.UserInputType==Enum.UserInputType.Touch) then definirBarra(input.Position.X) end
  if not controlador() or UIS:GetFocusedTextBox() then return end
  if input.UserInputType==Enum.UserInputType.MouseWheel then
@@ -206,23 +213,26 @@ end)
 Run:BindToRenderStep("NexoraCamera",Enum.RenderPriority.Camera.Value+1,function(dt)
  local cam=workspace.CurrentCamera;if not cam then return end
  local livre=controlador()
- rapida.Visible=livre
- movePad.Visible=mobile() and livre
+ rapida.Visible=livre and not _G.Nexora_UIBloqueada and not _G.Nexora_PistaAberta
+ movePad.Visible=mobile() and livre and not _G.Nexora_UIBloqueada and not _G.Nexora_TokenSelecionado and not _G.Nexora_PistaAberta
  lblVel.Text="V"..velocidade.." Z"..zoom
- bBalanco.Text="Balancar "..balanco.."%"
+ bBalanco.Text="Respirar "..balanco.."%"
  lblZoom.Text="Zoom "..zoom
  barraFill.Size=UDim2.new(balanco/100,0,1,0)
  if state.modo=="normal" then return end
  cam.CameraType=Enum.CameraType.Scriptable
  local t=os.clock()
  local amp=balanco/100
- local rot=CFrame.Angles(math.noise(t*2.2,1.7,3.1)*math.rad(1.6)*amp,math.noise(2.9,t*1.9,1.3)*math.rad(1.6)*amp,math.noise(1.1,3.7,t*2.6)*math.rad(2.4)*amp)
- local jit=Vector3.new(math.noise(t*3.1,9.2,4.4),math.noise(4.4,t*2.7,9.1),math.noise(9.1,4.4,t*3.5))*(amp*0.25)
+ -- Respiracao: ciclo lento, vertical e inclinação minima. Nada aleatorio/lateral.
+ local ciclo=math.sin(t*(2*math.pi/4.8))
+ local rot=CFrame.Angles(ciclo*math.rad(.65)*amp,0,0)
+ local jit=Vector3.new(0,ciclo*.12*amp,0)
+
  if state.modo=="seguir" then
   if targetPose then cam.CFrame=targetPose;cam.FieldOfView=targetFov;cam.Focus=targetPose*CFrame.new(0,0,-20) end
   return
  end
- if _G.Nexora_PistaAberta then
+ if _G.Nexora_PistaAberta or _G.Nexora_UIBloqueada or _G.Nexora_MovendoPeca then
   keys={};touchMove={};mouseLook=false;lookTouch=nil;touchLast=nil;arrastandoBarra=false
   return
  end
@@ -237,13 +247,18 @@ Run:BindToRenderStep("NexoraCamera",Enum.RenderPriority.Camera.Value+1,function(
  local v=orientation:VectorToWorldSpace(Vector3.new(x,0,z))+Vector3.new(0,y,0)
  if v.Magnitude>1 then v=v.Unit end
  pos=pos+v*velocidade*math.min(dt,.1)
+ local basePose=CFrame.new(pos)*orientation
+ lastBasePose=basePose
  local cf=CFrame.new(pos+jit)*orientation*rot
  cam.CFrame=cf;cam.FieldOfView=zoom;cam.Focus=cf*CFrame.new(0,0,-20)
+ if os.clock()-lastAvatarSend>=1/25 then
+  lastAvatarSend=os.clock();avatarEvent:FireServer(basePose)
+ end
  if state.modo=="lider" and os.clock()-lastSend>=1/25 then lastSend=os.clock();frameEvent:FireServer(cf,zoom) end
 end)
 p.CharacterAdded:Connect(function() if state.modo=="normal" then terminar() end end)
 p:GetAttributeChangedSignal("NexoraPapel"):Connect(function() invoke("dados") end)
 invoke("dados")
-print("[Nexora] CamGui V3.1 pronto")
+print("[Nexora] CamGui V3.2.3 pronto")
 
 script.Destroying:Connect(function() terminar();Run:UnbindFromRenderStep("NexoraCamera");_G.Nexora_CamClique=nil end)

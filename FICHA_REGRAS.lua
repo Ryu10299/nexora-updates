@@ -1,4 +1,4 @@
--- Nexora V3.1
+-- Nexora V3.2.3
 -- TIPO: ModuleScript | ONDE: ReplicatedStorage | NOME: FichaRegras
 -- Regras compartilhadas: atributos, pericias, fotos, combate e historico.
 local R={}
@@ -349,7 +349,7 @@ function R.turnoSnapshot(estado)
  end
  return out
 end
--- V3.1: recursos independentes e perfis sem referencias compartilhadas.
+-- V3.2.3: recursos independentes e perfis sem referencias compartilhadas.
 function R.copiar(v)
  if type(v)~="table" then return v end
  local r={};for k,x in pairs(v) do r[k]=R.copiar(x) end;return r

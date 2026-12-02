@@ -1,4 +1,4 @@
--- Nexora V3.2.1 | LocalScript PistasGui em StarterPlayer > StarterPlayerScripts
+-- Nexora V3.2.3 | LocalScript PistasGui em StarterPlayer > StarterPlayerScripts
 -- O examinador usa uma copia LOCAL em WorldModel. Nenhuma rotacao e enviada ao servidor.
 local Players=game:GetService("Players")
 local UIS=game:GetService("UserInputService")
@@ -28,6 +28,7 @@ local viewport=nil
 local drag=nil
 local axis="Livre"
 local orient=CFrame.new()
+local defaultOrient=CFrame.new()
 local pivotOffset=CFrame.new()
 local radius=1
 local zoom=1
@@ -94,14 +95,14 @@ local function abrir(m)
  pivotOffset=cf:ToObjectSpace(model:GetPivot())
  model.Parent=world
  camera=make("Camera",{FieldOfView=40},viewport);viewport.CurrentCamera=camera
- axis="Livre";orient=CFrame.new();zoom=1
+ axis="Livre";defaultOrient=source:GetAttribute("ImagemPista")==true and CFrame.Angles(0,math.pi,0) or CFrame.new();orient=defaultOrient;zoom=1
  for i,name in ipairs({"Livre","X","Y","Z"}) do
   local selected=name
   buttons[name]=button(box,"EixoPista_"..name,name,(i-1)*.14,.14,function() axis=selected;render() end)
  end
  button(box,"PistaZoomMais","+",.56,.10,function() zoom=math.clamp(zoom-.15,.4,3);render() end)
  button(box,"PistaZoomMenos","−",.66,.10,function() zoom=math.clamp(zoom+.15,.4,3);render() end)
- button(box,"PistaReset","Repor",.76,.24,function() orient=CFrame.new();zoom=1;render() end)
+ button(box,"PistaReset","Repor",.76,.24,function() orient=defaultOrient;zoom=1;render() end)
  viewport.InputBegan:Connect(function(input)
   if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
    drag={input=input,last=input.Position,touch=input.UserInputType==Enum.UserInputType.Touch}
@@ -141,4 +142,4 @@ end)
 _G.Nexora_VerPista=abrir
 _G.Nexora_FecharPista=fechar
 script.Destroying:Connect(function() fechar();_G.Nexora_VerPista=nil;_G.Nexora_FecharPista=nil end)
-print("[Nexora] PistasGui V3.2.1 pronto")
+print("[Nexora] PistasGui V3.2.3 pronto")

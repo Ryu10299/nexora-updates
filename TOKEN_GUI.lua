@@ -1,4 +1,4 @@
--- Nexora V3.2.2 - pacote completo
+-- Nexora V3.2.3 - pacote completo
 --[[
 TIPO: LocalScript
 ONDE: StarterPlayer > StarterPlayerScripts
@@ -194,9 +194,9 @@ gui.Parent = playerGui
 local guideOverlay=nil
 local painel = criar("Frame", {
 	Name = "Board",
-	AnchorPoint = Vector2.new(0.5, 1),
-	Position = UDim2.new(0.5, 0, 1, -8),
-	Size = UDim2.fromOffset(600, 300),
+	AnchorPoint = Vector2.new(0, .5),
+	Position = UDim2.new(0, 12, .5, 0),
+	Size = UDim2.fromOffset(600, 330),
 	BackgroundColor3 = COR.fundo,
 	BackgroundTransparency = 0.04,
 	BorderSizePixel = 0,
@@ -292,13 +292,15 @@ local acoes = {
 	{ chave = "apagar", texto = "Apagar", cor = COR.ruim },
 	{ chave = "redim", texto = "Redimensionar", cor = COR.roxo },
  { chave = "colisao", texto = "Colisão", cor = COR.ciano },
+ { chave = "travar", texto = "Travar", cor = COR.roxo },
 }
 
 for i, a in ipairs(acoes) do
 	local b = criar("TextButton", {
 		Name = "B_" .. a.chave,
-		Position = UDim2.new(1, -138, 0, 50 + (i - 1) * 26),
-		Size = UDim2.fromOffset(138, 22),
+		Position = UDim2.new(1, -138 + ((i-1)%2)*68, 0, 50 + math.floor((i-1)/2)*68),
+		Size = UDim2.fromOffset(62, 62),
+  TextWrapped = true,
 		BackgroundColor3 = COR.card,
 		Text = a.texto,
 		TextColor3 = COR.branco,
@@ -345,26 +347,40 @@ local btnTkn = criar("TextButton", {
 	Visible = false,
 	ZIndex = 10,
 }, gui)
-canto(25, btnTkn)
+canto(8, btnTkn)
 criar("UIStroke", { Color = COR.ciano, Thickness = 2, Transparency = 0.25 }, btnTkn)
 
 local btnCam=criar("TextButton",{Name="BotaoCam",AnchorPoint=Vector2.new(1,0),Text="Cam",Size=UDim2.fromOffset(54,54),BackgroundColor3=COR.painel,TextColor3=COR.branco,TextSize=13,Font=Enum.Font.GothamBold,BorderSizePixel=0,ZIndex=10,Visible=false},gui)
-canto(27,btnCam);criar("UIStroke",{Color=COR.ciano,Thickness=2,Transparency=.25},btnCam)
+canto(8,btnCam);criar("UIStroke",{Color=COR.ciano,Thickness=2,Transparency=.25},btnCam)
 btnCam.Activated:Connect(function()
- if _G.Nexora_CamClique then _G.Nexora_CamClique() else warn("[Nexora] Instale CamGui e CamServer da V3.1.") end
+ if _G.Nexora_CamClique then _G.Nexora_CamClique() else warn("[Nexora] Instale CamGui e CamServer da V3.2.3.") end
 end)
 local function ajustarTamanhos()
 	local cam = workspace.CurrentCamera
 	local vp = (cam and cam.ViewportSize) or Vector2.new(1280, 720)
 	local largura = vp.X
-	-- celular = tela baixa ou estreita (nao depende so do TouchEnabled)
-	local celular = (vp.X < 900) or (vp.Y < 620)
-	if celular then
-		local s = math.min(vp.Y / 600, vp.X / 900)
-		escala.Scale = math.min(0.86,math.max(0.3,(vp.X-16)/600),math.max(0.3,(vp.Y-90)/300))
-	else
-		escala.Scale = 1
-	end
+ local celular=UIS.TouchEnabled==true and UIS.KeyboardEnabled~=true
+ local bw=celular and math.min(500,vp.X-24) or 600
+ local bh=celular and 368 or 330
+ painel.Size=UDim2.fromOffset(bw,bh)
+ escala.Scale=math.min(1,(vp.Y-24)/bh,(vp.X-24)/bw)
+ local fw=celular and 84 or 120
+ local aw=celular and 112 or 138
+ local cell=celular and 48 or 62
+ abas.Size=UDim2.new(0,fw,1,-62)
+ grade.Position=UDim2.fromOffset(fw+8,28)
+ grade.Size=UDim2.new(1,-(fw+aw+24),1,-62)
+ local gridLayout=grade:FindFirstChildOfClass("UIGridLayout")
+ if gridLayout then
+  gridLayout.CellSize=UDim2.fromOffset(celular and 52 or 50,celular and 52 or 50)
+  gridLayout.FillDirectionMaxCells=celular and 2 or 4
+ end
+ for i,item in ipairs(acoes) do
+  local btn=btnAcao[item.chave]
+  btn.Size=UDim2.fromOffset(cell,cell)
+  btn.Position=UDim2.new(1,-aw+((i-1)%2)*(cell+6),0,50+math.floor((i-1)/2)*(cell+6))
+  btn.TextSize=celular and 10 or 11
+ end
 	-- mesmas medidas do Clima e do Fic (38 no celular, 46 no PC)
 	local lado = celular and 38 or 54
 	local marg = celular and 10 or 14
@@ -376,7 +392,7 @@ local function ajustarTamanhos()
  btnTkn.Size = UDim2.fromOffset(lado, lado)
 	btnTkn.Position = UDim2.new(1, -marg, 0, topo + 2 * (lado + 10))
 	local c = btnTkn:FindFirstChildOfClass("UICorner")
-	if c then c.CornerRadius = UDim.new(1, 0) end
+	if c then c.CornerRadius = UDim.new(0, 8) end
 end
 
 task.spawn(function()
@@ -390,7 +406,15 @@ task.spawn(function()
 end)
 
 
-local btnLimpar=criar("TextButton",{Name="LimparMapa",Text="Limpar",Position=UDim2.new(1,-138,0,170),Size=UDim2.fromOffset(138,26),BackgroundColor3=COR.card,TextColor3=COR.ruim,TextSize=12,Font=Enum.Font.GothamBold,BorderSizePixel=0,Visible=false},painel);canto(6,btnLimpar)
+local btnLimpar=criar("TextButton",{Name="LimparMapa",Text="Limpar",Position=UDim2.new(1,-70,0,186),Size=UDim2.fromOffset(62,62),TextWrapped=true,BackgroundColor3=COR.card,TextColor3=COR.ruim,TextSize=12,Font=Enum.Font.GothamBold,BorderSizePixel=0,Visible=false},painel);canto(6,btnLimpar)
+local function ajustarLimpar()
+ local mobile=UIS.TouchEnabled==true and UIS.KeyboardEnabled~=true
+ local side=mobile and 48 or 62
+ btnLimpar.Size=UDim2.fromOffset(side,side)
+ btnLimpar.Position=UDim2.new(1,-(mobile and 58 or 70),0,50+2*(side+6))
+end
+ajustarLimpar()
+if workspace.CurrentCamera then workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(ajustarLimpar) end
 btnLimpar.Activated:Connect(function()
  if not souMestre then return end
  if gui:FindFirstChild("ConfirmarLimparMapa") then return end
@@ -425,7 +449,7 @@ for i=1,4 do
   BorderSizePixel=0,Visible=false,ZIndex=8,
  },gui)
  local disco=criar("Frame",{AnchorPoint=Vector2.new(0.5,0.5),Position=UDim2.fromScale(0.5,0.5),Size=UDim2.fromOffset(16,16),BackgroundColor3=COR.ciano,BorderSizePixel=0,ZIndex=9},al)
- criar("UICorner",{CornerRadius=UDim.new(1,0)},disco)
+ criar("UICorner",{CornerRadius=UDim.new(0,4)},disco)
  criar("UIStroke",{Color=COR.fundo,Thickness=2},disco)
  alcas[i]=al
 end
@@ -1172,6 +1196,7 @@ local function pintarAcoes()
 		btnAcao.colisao.TextColor3 = COR.fundo
 	end
  local modelo=selecionada and selecionada:GetAttribute("Tipo")=="obj"
+ btnAcao.travar.Text=modelo and selecionada:GetAttribute("Travado")==true and "Destravar" or "Travar"
  btnAcao.colisao.Visible=true
  if modelo then btnAcao.colisao.Text=selecionada:GetAttribute("Colisao")==true and "Colisão ON" or "Colisão" end
 end
@@ -1223,11 +1248,12 @@ local function terminarArrasto(enviar)
 	end
 end
 
--- V3.2.2: plano estavel da V3.2, limite por gesto e clique sem deslocamento.
+-- V3.2.3: plano estavel da V3.2.3, limite por gesto e clique sem deslocamento.
 local LIMITE_ARRASTO=30 -- studs a partir do inicio; Alt remove somente este limite
 local function iniciarArrasto(m,x,y,pontoPego)
  local cam=workspace.CurrentCamera
  if not cam or not selecionarToken(m) then return end
+ if m:GetAttribute("Travado")==true then log("modelo travado");return end
  local pe=peDaPeca(m)
  local altura=pontoPego and (pontoPego.Y-pe.Y) or 0
  local depth=((pontoPego or pe)-cam.CFrame.Position).Magnitude
@@ -1238,7 +1264,8 @@ local function iniciarArrasto(m,x,y,pontoPego)
 end
 local function atualizarDestinoArrasto()
  local a=arrastando;local cam=workspace.CurrentCamera
- if not a or not cam or not a.m.Parent then return end
+ if not a or not cam or not a.m.Parent or a.pad then return end
+ if a.m:GetAttribute("Travado")==true then arrastando=nil;return end
  local dx,dy=a.px-a.inicioX,a.py-a.inicioY
  if not a.ativo then
   local threshold=a.input and a.input.UserInputType==Enum.UserInputType.Touch and 10 or 6
@@ -1277,7 +1304,7 @@ local function atualizarDestinoArrasto()
  a.pendente=true
 end
 local function moverArrasto(x,y)
- local a=arrastando;if not a or x~=x or y~=y then return end
+ local a=arrastando;if not a or a.pad or x~=x or y~=y then return end
  a.px,a.py=x,y
  atualizarDestinoArrasto()
 end
@@ -1285,7 +1312,7 @@ RunService.RenderStepped:Connect(function()
  local a=arrastando
  if a then
   atualizarDestinoArrasto()
-  if a.ativo and a.pendente and a.m.Parent and os.clock()-a.ultimo>=1/30 then
+  if a.ativo and a.pendente and a.m.Parent and a.m:GetAttribute("Travado")~=true and os.clock()-a.ultimo>=1/30 then
    a.pendente=false;a.ultimo=os.clock();pecaControl:FireServer("move",a.m,a.alvo)
   end
  end
@@ -1308,7 +1335,7 @@ RunService.RenderStepped:Connect(function()
  local m=selecionada
  local mobile=UIS.TouchEnabled==true and UIS.KeyboardEnabled~=true
  local selected=m and m.Parent and m:GetAttribute("SelecionadorId")==player.UserId and souDono(m)
- touchBar.Visible=mobile and selected and not guideOverlay and not formulario or false
+ touchBar.Visible=mobile and selected and not guideOverlay and not formulario and not painel.Visible and not _G.Nexora_UIBloqueada or false
  if selected then
   local image=m:GetAttribute("Tipo")=="img"
   for _,n in ipairs({"1","2","T"}) do touchBtns[n].Visible=image end
@@ -1322,6 +1349,70 @@ end)
 --==============================================================
 -- CLIQUE NO MAPA
 --==============================================================
+-- V3.2.3: touchpad exclusivo de pecas; o dedo nao precisa acompanhar a hitbox.
+local function celularReal() return UIS.TouchEnabled==true and UIS.KeyboardEnabled~=true end
+local pad=criar("Frame",{Name="ControlePecaTouch",AnchorPoint=Vector2.new(0,.5),Position=UDim2.new(0,12,.5,0),Size=UDim2.fromOffset(178,216),BackgroundColor3=COR.painel,Visible=false,ZIndex=70},gui);canto(10,pad)
+criar("TextLabel",{Position=UDim2.fromOffset(8,4),Size=UDim2.new(1,-16,0,24),Text="Mover seleção",TextColor3=COR.ciano,TextSize=13,BackgroundTransparency=1,ZIndex=71},pad)
+local area=criar("TextButton",{Name="AreaTouchPeca",Position=UDim2.fromOffset(8,32),Size=UDim2.fromOffset(162,128),Text="Arraste aqui",TextColor3=COR.branco,TextSize=15,BackgroundColor3=COR.card,AutoButtonColor=false,Active=true,ZIndex=71},pad);canto(8,area)
+local sairPad=criar("TextButton",{Name="SoltarSelecao",Position=UDim2.fromOffset(8,168),Size=UDim2.fromOffset(78,38),Text="Soltar",TextColor3=COR.branco,TextSize=12,BackgroundColor3=COR.card,ZIndex=71},pad);canto(8,sairPad)
+local examinarPad=criar("TextButton",{Name="ExaminarSelecao",Position=UDim2.fromOffset(92,168),Size=UDim2.fromOffset(78,38),Text="Examinar",TextColor3=COR.branco,TextSize=12,BackgroundColor3=COR.card,ZIndex=71},pad);canto(8,examinarPad)
+sairPad.Activated:Connect(function() terminarArrasto(true);selecionarToken(nil);_G.Nexora_TokenSelecionado=false end)
+examinarPad.Activated:Connect(function()
+ if selecionada and selecionada:GetAttribute("Pista")==true and _G.Nexora_VerPista then _G.Nexora_VerPista(selecionada) end
+end)
+area.InputBegan:Connect(function(input)
+ if input.UserInputType~=Enum.UserInputType.Touch or not celularReal() then return end
+ local m=selecionada
+ if not m or not m.Parent or m:GetAttribute("Travado")==true or not souDono(m,true) then return end
+ terminarArrasto(true)
+ local pe=peDaPeca(m)
+ arrastando={m=m,input=input,pad=true,ativo=true,pendente=false,origem=pe,alvo=pe,ultimo=0,last=input.Position}
+ _G.Nexora_MovendoPeca=true
+end)
+UIS.InputChanged:Connect(function(input)
+ local a=arrastando
+ if not a or not a.pad or input~=a.input then return end
+ if a.m:GetAttribute("Travado")==true then terminarArrasto(false);return end
+ local cam=workspace.CurrentCamera;if not cam then return end
+ local delta=input.Position-a.last;a.last=input.Position
+ local right=Vector3.new(cam.CFrame.RightVector.X,0,cam.CFrame.RightVector.Z)
+ local forward=Vector3.new(cam.CFrame.LookVector.X,0,cam.CFrame.LookVector.Z)
+ if right.Magnitude<.01 then right=Vector3.new(1,0,0) else right=right.Unit end
+ if forward.Magnitude<.01 then forward=Vector3.new(0,0,-1) else forward=forward.Unit end
+ local target=a.alvo+(right*delta.X-forward*delta.Y)*.08
+ local shift=target-a.origem
+ if shift.Magnitude>LIMITE_ARRASTO then target=a.origem+shift.Unit*LIMITE_ARRASTO end
+ -- Acompanha degraus locais sem trocar de andar a distancia.
+ local invertido=a.m:GetAttribute("Invertido")==true
+ local origin=target+Vector3.new(0,invertido and -grid.altura or grid.altura,0)
+ local direction=Vector3.new(0,invertido and grid.altura*2 or -grid.altura*2,0)
+ local hit=workspace:Raycast(origin,direction,grid:params())
+ if hit and ((invertido and hit.Normal.Y<-.01) or (not invertido and hit.Normal.Y>.01)) then
+  target=Vector3.new(target.X,hit.Position.Y+(invertido and -.03 or .03),target.Z)
+ end
+ local supportShift=target-a.origem
+ if supportShift.Magnitude>LIMITE_ARRASTO then target=a.origem+supportShift.Unit*LIMITE_ARRASTO end
+ a.alvo=target;a.pendente=true
+end)
+RunService.RenderStepped:Connect(function()
+ local m=selecionada
+ if m and (not m.Parent or not visivel(m) or not souDono(m,true)) then selecionada=nil;m=nil end
+ if arrastando and arrastando.m:GetAttribute("Travado")==true then terminarArrasto(false) end
+ local blocked=painel.Visible or formulario~=nil or guideOverlay~=nil or _G.Nexora_PistaAberta or _G.Nexora_UIBloqueada
+ pad.Visible=celularReal() and m~=nil and m:GetAttribute("Travado")~=true and not blocked
+ examinarPad.Visible=m~=nil and m:GetAttribute("Pista")==true
+ _G.Nexora_TokenSelecionado=celularReal() and m~=nil
+ _G.Nexora_MovendoPeca=arrastando~=nil and arrastando.pad==true
+ if blocked and arrastando and arrastando.pad then terminarArrasto(false) end
+ pintarAcoes()
+ local cam=workspace.CurrentCamera
+ if cam then
+  local vp=cam.ViewportSize
+  local ps=pad:FindFirstChildOfClass("UIScale") or criar("UIScale",{Scale=1},pad)
+  ps.Scale=math.min(1,(vp.Y-32)/216,(vp.X*.45)/178)
+ end
+end)
+
 UIS.InputBegan:Connect(function(input, processado)
  if _G.Nexora_PistaAberta then return end
 	local tipo = input.UserInputType
@@ -1346,9 +1437,18 @@ UIS.InputBegan:Connect(function(input, processado)
 	if arrastando or alcaArrasto then return end
 	local x, y = input.Position.X, input.Position.Y
 
-	if guideOverlay or formulario or sobreInterface(x, y) then return end
+	if processado or guideOverlay or formulario or sobreInterface(x, y) then return end
 
 	local m, pontoPego = tokenNoPonto(x, y)
+ if celularReal() and modo==nil then
+  if not m then terminarArrasto(false);selecionarToken(nil);return end
+  if m:GetAttribute("Pista")==true and not souMestre then
+   if _G.Nexora_VerPista then _G.Nexora_VerPista(m) end
+   return
+  end
+  if souDono(m,true) then terminarArrasto(false);selecionarToken(m) end
+  return
+ end
  if m and m:GetAttribute("Pista")==true then
   if not souMestre then
    if _G.Nexora_VerPista then _G.Nexora_VerPista(m) else warn("[Nexora] Instale PistasGui.") end
@@ -1388,7 +1488,7 @@ UIS.InputBegan:Connect(function(input, processado)
 		return
 	end
 
-	if not souDono(m,modo=="colisao") then
+	if not (modo=="travar" and souMestre) and not souDono(m,modo=="colisao" or modo=="travar") then
 		log("esse token nao e seu")
 		return
 	end
@@ -1407,7 +1507,9 @@ UIS.InputBegan:Connect(function(input, processado)
 		pecaControl:FireServer("luz", m)
 		log("luz do token alternada")
 		setModo(nil)
-	elseif modo == "colisao" then
+	elseif modo == "travar" then
+  if m:GetAttribute("Tipo")=="obj" then pecaControl:FireServer("travar",m);setModo(nil) end
+ elseif modo == "colisao" then
   if m:GetAttribute("Tipo")=="obj" then pecaControl:FireServer("colisao",m);setModo(nil) end
  elseif modo == "redim" then
 		selecionarToken(m)
@@ -1472,7 +1574,7 @@ task.spawn(function()
 	end
 end)
 
--- V3.1: 1/2 escolhem aparencia, T inverte, Z gira 180 e F alterna luz.
+-- V3.2.3: 1/2 escolhem aparencia, T inverte, Z gira 180 e F alterna luz.
 
 --==============================================================
 -- BOTOES DO BOARD
@@ -1563,11 +1665,14 @@ do
   return box
  end
  local function modelo(pista)
-  local box=modal(pista and "Adicionar pista 3D" or "Adicionar modelo",400,236)
+  local box=modal(pista and "Adicionar pista" or "Adicionar modelo",420,pista and 400 or 250)
+  local sc=criar("ScrollingFrame",{Name="CamposPista",Position=UDim2.fromOffset(14,44),Size=UDim2.new(1,-28,1,-114),CanvasSize=UDim2.fromOffset(0,pista and 244 or 128),ScrollBarThickness=4,BackgroundTransparency=1,BorderSizePixel=0,ZIndex=102},box)
   local campos={}
-  for i,item in ipairs({{"nome",pista and "Nome da pista" or "Nome do modelo"},{"id","ID"}}) do
-   criar("TextLabel",{Position=UDim2.fromOffset(14,44+(i-1)*58),Size=UDim2.new(1,-28,0,18),Text=item[2],TextSize=12,TextColor3=COR.branco,Font=Enum.Font.GothamBold,BackgroundTransparency=1,TextXAlignment=Enum.TextXAlignment.Left,ZIndex=102},box)
-   local t=criar("TextBox",{Name=item[1],Position=UDim2.fromOffset(14,64+(i-1)*58),Size=UDim2.new(1,-28,0,30),Text="",ClearTextOnFocus=false,TextSize=12,TextColor3=COR.branco,BackgroundColor3=COR.painel,BorderSizePixel=0,ZIndex=102},box);canto(6,t);campos[item[1]]=t
+  local specs=pista and {{"nome","Nome da pista"},{"frente","Frente — imagem 1"},{"tras","Trás — imagem 2"},{"id","ID de modelo (se a pista for modelo)"}} or {{"nome","Nome do modelo"},{"id","ID de modelo"}}
+  for i,item in ipairs(specs) do
+   local y=(i-1)*60
+   criar("TextLabel",{Position=UDim2.fromOffset(0,y),Size=UDim2.new(1,-4,0,18),Text=item[2],TextSize=12,TextColor3=COR.branco,Font=Enum.Font.GothamBold,BackgroundTransparency=1,TextXAlignment=Enum.TextXAlignment.Left,ZIndex=103},sc)
+   local t=criar("TextBox",{Name=item[1],Position=UDim2.fromOffset(0,y+20),Size=UDim2.new(1,-6,0,32),Text="",PlaceholderText=item[1]=="nome" and "Nome" or "ID ou link",ClearTextOnFocus=false,TextSize=12,TextColor3=COR.branco,BackgroundColor3=COR.painel,BorderSizePixel=0,ZIndex=103},sc);canto(6,t);campos[item[1]]=t
   end
   avisoCadastro=criar("TextLabel",{Position=UDim2.new(0,14,1,-62),Size=UDim2.new(1,-28,0,26),Text="",TextWrapped=true,TextSize=11,TextColor3=COR.ruim,BackgroundTransparency=1,ZIndex=102},box)
   local b=criar("TextButton",{Position=UDim2.new(0,14,1,-32),Size=UDim2.new(1,-28,0,26),Text="Adicionar",TextSize=13,Font=Enum.Font.GothamBold,TextColor3=COR.fundo,BackgroundColor3=COR.ciano,BorderSizePixel=0,ZIndex=102},box);canto(6,b)
@@ -1575,11 +1680,16 @@ do
    if cadastroPendente then return end
    local nome=campos.nome.Text:match("^%s*(.-)%s*$")
    local id=limparId(campos.id.Text)
-   if nome=="" or not id then avisoCadastro.Text="Informe nome e ID validos.";return end
-   cadastroPendente=true;avisoCadastro.Text="Importando modelo..."
-   pecaControl:FireServer(pista and "addPista" or "addModel",{nome=nome,id=id})
+   local frente=pista and limparId(campos.frente.Text) or nil
+   local tras=pista and limparId(campos.tras.Text) or nil
+   if nome=="" or (not id and not (frente and tras)) then avisoCadastro.Text="Informe nome e imagens Frente/Trás, ou ID de modelo.";return end
+   if id and (frente or tras) then avisoCadastro.Text="Use imagens OU modelo.";return end
+   cadastroPendente=true;avisoCadastro.Text=id and "Importando modelo..." or "Criando pista..."
+   pecaControl:FireServer(pista and "addPista" or "addModel",{nome=nome,id=id,frente=frente,tras=tras})
+   task.delay(10,function() if formulario and cadastroPendente then cadastroPendente=false;avisoCadastro.Text="Sem confirmacao. Tente novamente." end end)
   end)
  end
+
  btnCriar.Activated:Connect(function()
   local box=modal("Adicionar",360,souMestre and 236 or 180)
   local opcoes={{"Tokens",function() fecharCadastro();abrirCadastro() end},{"Modelos",function() modelo(false) end}}
@@ -2020,16 +2130,19 @@ do
   local box=criar("Frame",{AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Size=UDim2.new(1,-24,1,-32),BackgroundColor3=COR.fundo,BorderSizePixel=0,ZIndex=111},guideOverlay)
   criar("UISizeConstraint",{MaxSize=Vector2.new(520,560)},box);canto(12,box)
   criar("UIStroke",{Color=COR.ciano,Thickness=1.5},box)
-  criar("TextLabel",{Position=UDim2.fromOffset(14,8),Size=UDim2.new(1,-60,0,48),Text="Nexora Tabletop\nGuide • Versao 3.2.1",TextXAlignment=Enum.TextXAlignment.Left,BackgroundTransparency=1,TextColor3=COR.ciano,TextSize=17,Font=Enum.Font.GothamBold,ZIndex=112},box)
+  criar("TextLabel",{Position=UDim2.fromOffset(14,8),Size=UDim2.new(1,-60,0,48),Text="Nexora Tabletop\nGuide • Versao 3.2.3",TextXAlignment=Enum.TextXAlignment.Left,BackgroundTransparency=1,TextColor3=COR.ciano,TextSize=17,Font=Enum.Font.GothamBold,ZIndex=112},box)
   local x=criar("TextButton",{Position=UDim2.new(1,-38,0,10),Size=UDim2.fromOffset(28,28),Text="X",BackgroundColor3=COR.card,TextColor3=COR.branco,ZIndex=112},box)
   x.Activated:Connect(function() guideOverlay:Destroy();guideOverlay=nil end)
   local sc=criar("ScrollingFrame",{Position=UDim2.fromOffset(14,65),Size=UDim2.new(1,-28,1,-79),BackgroundTransparency=1,BorderSizePixel=0,AutomaticCanvasSize=Enum.AutomaticSize.Y,CanvasSize=UDim2.fromOffset(0,0),ScrollBarThickness=4,ZIndex=112},box)
   criar("UIListLayout",{Padding=UDim.new(0,10),SortOrder=Enum.SortOrder.LayoutOrder},sc)
   local items={
-   {"Clique / toque + arrastar","Seleciona e move uma peca no piso. Clique fora para liberar a selecao."},
+   {"Selecionar e mover","PC: clique seleciona, arraste para mover. Celular: toque na peca e arraste o dedo no painel esquerdo. Soltar libera a selecao."},
    {"1 / 2 — Aparencia","Com um token selecionado, 1 escolhe a primeira aparencia e 2 escolhe a segunda. No celular, botoes no topo."},
    {"T — Inverter","Com token selecionado, inverte, leva o apoio/colisao ao teto e permite arrastar no teto. T novamente retorna ao piso."},
-   {"Colisão — Modelos","Ative Colisão e clique num modelo para ligar/desligar seu bloqueio fisico. Tokens param na geometria ativada."},
+   {"Colisão — Modelos e pistas","Ative Colisão e clique num modelo ou pista para alternar o bloqueio fisico."},
+   {"Travar","Ative Travar e clique num modelo ou pista. Nem o Mestre move uma peca travada. Clique novamente no modo para destravar."},
+   {"Pistas de imagem","No cadastro: Frente (imagem 1), Tras (imagem 2) OU ID de modelo. Imagens geram uma parte de 0.1 stud; cada face tem sua textura."},
+   {"Respirar / Anacronismo","Respirar controla um movimento vertical lento da camera. Anacronismo dura 5 segundos; a nevoa continua opcional durante o ciclo."},
    {"R — Model 3D","Gira apenas um Model 3D selecionado em 90 graus; nao troca aparencias de imagem."},
    {"Z — Inverter","Gira o rumo 180 graus. No token de imagem, troca frente/costas da aparencia atual."},
    {"F — Iluminacao","Com a peca selecionada, liga/desliga a luz frontal de 180 graus. Em imagens, a luz segue a camera dentro do setor frontal de 180; atras volta ao rumo."},
@@ -2038,7 +2151,7 @@ do
    {"Ctrl","Nao possui mais a funcao antiga de flip/troca por imagem avulsa."},
    {"Adicionar / arrastar card","Cadastre nome e faces. Arraste o card ao mapa para colocar diretamente, sem pedidos ao Mestre. Aceita Terrain, andares e pisos sem colisao."},
    {"Limpar","Exclusivo do Mestre: confirma antes de apagar todos os tokens e Models colocados no mapa. Preserva o catalogo."},
-   {"Cam","Mestre: Players OFF/ON, Camera Livre e Seguir Camera. Player: clique liga/desliga Camera Livre somente se autorizado."},
+   {"Cam","Mestre: Players OFF/ON, Camera Livre e Seguir Camera. Player: Camera Livre se autorizado. O avatar invisivel acompanha a camera e reaparece no ponto final ao sair."},
    {"Tres pontinhos","No card: organizar ou apagar do board. Na pasta: renomear ou apagar a pasta. Apagar pasta preserva os tokens."},
    {"Apagar / Revelar","Apagar no board remove uma peca do mapa. Revelar e exclusivo do Mestre. Vermelho: oculto; verde: revelado; azul: selecionado."},
    {"Redimensionar","Ative o modo e arraste uma das quatro bolinhas. Models mantem escala proporcional."},

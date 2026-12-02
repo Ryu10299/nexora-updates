@@ -1,4 +1,4 @@
--- Nexora Tabletop V3.1
+-- Nexora Tabletop V3.2.3
 -- TIPO: LocalScript | ONDE: StarterPlayer > StarterPlayerScripts | NOME: InimigoGui
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
@@ -13,7 +13,7 @@ local rem=RS:WaitForChild("OrdemRemotes",25)
 if not rem then warn("[Nexora] InimigoGui: FichaServer indisponivel.");return end
 local get=rem:WaitForChild("InimigosDados",10)
 local control=rem:WaitForChild("InimigosControl",10)
-if not get or not get:IsA("RemoteFunction") or not control or not control:IsA("RemoteFunction") then warn("[Nexora] InimigoGui: atualize FichaServer para V3.1.");return end
+if not get or not get:IsA("RemoteFunction") or not control or not control:IsA("RemoteFunction") then warn("[Nexora] InimigoGui: atualize FichaServer para V3.2.3.");return end
 local C={bg=Color3.fromRGB(8,11,22),panel=Color3.fromRGB(13,19,34),card=Color3.fromRGB(23,33,58),cyan=Color3.fromRGB(0,224,255),white=Color3.fromRGB(232,240,255),red=Color3.fromRGB(255,84,112)}
 local function make(cl,props,parent)
  local o=Instance.new(cl)
@@ -28,7 +28,7 @@ local function btn(parent,text,pos,size,fn,z)
 end
 local old=pg:FindFirstChild("NexoraInimigosGui");if old then old:Destroy() end
 local gui=make("ScreenGui",{Name="NexoraInimigosGui",ResetOnSpawn=false,IgnoreGuiInset=true,DisplayOrder=430,ZIndexBehavior=Enum.ZIndexBehavior.Sibling},pg)
-local board=make("Frame",{Name="BoardIni",AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Size=UDim2.fromOffset(650,430),BackgroundColor3=C.bg,BorderSizePixel=0,Visible=false},gui);round(board)
+local board=make("Frame",{Name="BoardIni",AnchorPoint=Vector2.new(0,.5),Position=UDim2.new(0,12,.5,0),Size=UDim2.fromOffset(650,430),BackgroundColor3=C.bg,BorderSizePixel=0,Visible=false},gui);round(board)
 make("UIStroke",{Color=C.cyan,Thickness=1.5},board)
 local scale=make("UIScale",{Scale=1},board)
 make("TextLabel",{Position=UDim2.fromOffset(12,6),Size=UDim2.new(1,-50,0,28),Text="FICHAS DE INIMIGOS",TextColor3=C.cyan,Font=Enum.Font.GothamBold,TextSize=16,TextXAlignment=Enum.TextXAlignment.Left,BackgroundTransparency=1},board)
@@ -153,7 +153,7 @@ local function layout()
  local compact=vp.X<900 or vp.Y<620
  local lado=compact and 38 or 54;local marg=compact and 10 or 14;local topo=compact and 12 or 18
  ini.Size=UDim2.fromOffset(lado,lado);ini.Position=UDim2.new(1,-marg,0,topo+4*(lado+10))
- scale.Scale=math.min(1,(vp.X-16)/650,(vp.Y-24)/430)
+ scale.Scale=math.min(1,(vp.X-24)/650,(vp.Y-24)/430)
  ini.Visible=p:GetAttribute("NexoraPapel")=="Mestre"
  if not ini.Visible then board.Visible=false;fecharModal() end
 end
