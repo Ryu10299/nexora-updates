@@ -1,4 +1,4 @@
--- Nexora V3.2.4 | Script: CamServer em ServerScriptService
+-- Nexora V3.2.5 | Script: CamServer em ServerScriptService
 -- Permissoes e personagem no servidor; somente o Mestre lider envia o enquadramento.
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
@@ -138,7 +138,9 @@ frameEvent.OnServerEvent:Connect(function(p,cf,fov)
  local now=os.clock();if now-lastFrame<1/25 then return end;lastFrame=now
  acompanhar(p,cf)
  for _,pl in ipairs(Players:GetPlayers()) do if pl~=p and modo(pl)=="seguir" then acompanhar(pl,cf) end end
- lastPose=cf;lastFov=math.clamp(tonumber(fov) or 70,1,150)
+ local valorFov=tonumber(fov)
+ if not valorFov or valorFov~=valorFov or math.abs(valorFov)==math.huge then return end
+ lastPose=cf;lastFov=math.clamp(valorFov,1,120)
  if lastFov~=lastFov then lastFov=70 end
  for _,pl in ipairs(Players:GetPlayers()) do if pl~=p then frameEvent:FireClient(pl,lastPose,lastFov) end end
 end)
@@ -162,4 +164,4 @@ Players.PlayerRemoving:Connect(function(p)
 end)
 for _,p in ipairs(Players:GetPlayers()) do ligar(p) end
 game:BindToClose(function() for p in pairs(backups) do restaurar(p) end end)
-print("[Nexora] CamServer V3.2.4 pronto")
+print("[Nexora] CamServer V3.2.5 pronto")

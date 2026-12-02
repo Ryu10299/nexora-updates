@@ -1,9 +1,9 @@
--- Nexora V3.2.4 | LocalScript UIResponsiva em StarterPlayer > StarterPlayerScripts
+-- Nexora V3.2.5 | LocalScript UIResponsiva em StarterPlayer > StarterPlayerScripts
 -- Estilo quadrado de cantos arredondados; controles externos nunca cobrem boards.
 local Players=game:GetService("Players")
 local Run=game:GetService("RunService")
 local pg=Players.LocalPlayer:WaitForChild("PlayerGui")
-local boards={Board=true,BoardIni=true,BoardCam=true,BoardClima=true,Painel=true,
+local boards={Menu=true,Board=true,BoardIni=true,BoardCam=true,BoardClima=true,Painel=true,
  ExaminadorPista=true,BoardCentral=true,AdicionarTipo=true,ConfirmarLimparMapa=true,
  GuideOverlay=true,TelaElemento=true,TelaEntrada=true}
 local outside={BotaoClima=true,BotaoFic=true,BotaoTkn=true,BotaoCam=true,BotaoIni=true,
@@ -23,6 +23,8 @@ local function style(o)
   if c.CornerRadius.Scale~=0 or c.CornerRadius.Offset>8 then c.CornerRadius=UDim.new(0,8) end
  end
  c.CornerRadius=UDim.new(0,8)
+ for _,child in ipairs(o:GetChildren()) do if child:IsA("UIStroke") then child.ApplyStrokeMode=Enum.ApplyStrokeMode.Border end end
+ if o:IsA("TextButton") and o.Text~="" then o.Font=Enum.Font.GothamMedium end
  c:GetPropertyChangedSignal("CornerRadius"):Connect(square)
  -- Later UI factories may add another corner; normalize that one too.
  o.ChildAdded:Connect(function(ch)
@@ -36,6 +38,28 @@ local function style(o)
 end
 for _,o in ipairs(pg:GetDescendants()) do style(o) end
 pg.DescendantAdded:Connect(function(o) task.defer(function() if o.Parent then style(o) end end) end)
+local rail={BotaoClima=0,BotaoFic=1,BotaoTkn=2,BotaoCam=3,BotaoIni=4}
+local function refinarRail(o,vp)
+ if not rail[o.Name] or not o:IsA("TextButton") then return end
+ local compact=vp.X<900 or vp.Y<620
+ local side=compact and 38 or 54
+ o.AnchorPoint=Vector2.new(1,0)
+ o.Size=UDim2.fromOffset(side,side)
+ o.Position=UDim2.new(1,-(compact and 10 or 14),0,(compact and 12 or 18)+rail[o.Name]*(side+10))
+ o.TextSize=compact and 11 or 13
+ o.Font=Enum.Font.GothamBold
+ o.BackgroundColor3=Color3.fromRGB(18,28,48)
+ o.BackgroundTransparency=.04
+ o.TextColor3=Color3.fromRGB(235,242,252)
+ local stroke=o:FindFirstChildOfClass("UIStroke")
+ if not stroke then stroke=Instance.new("UIStroke");stroke.Parent=o end
+ stroke.ApplyStrokeMode=Enum.ApplyStrokeMode.Border
+ stroke.Color=Color3.fromRGB(110,170,195);stroke.Thickness=1;stroke.Transparency=.35
+end
+_G.Nexora_FecharBoards=function(exceto)
+ local callbacks={tokens={_G.Nexora_TokenBoard,false},camera={_G.Nexora_CamFechar},clima={_G.ClimaFechar},ficha={_G.Ordem_AlternarQuadro,false},inimigos={_G.Nexora_InimigosAbrir,false}}
+ for name,entry in pairs(callbacks) do if name~=exceto and type(entry[1])=="function" then pcall(entry[1],entry[2]) end end
+end
 local function visible(o)
  local x=o
  while x and x~=pg do
@@ -53,6 +77,7 @@ end
 Run:BindToRenderStep("NexoraUIComposicao",Enum.RenderPriority.Last.Value+10,function(dt)
  local cam=workspace.CurrentCamera;if not cam then return end
  local vp=cam.ViewportSize
+ for _,o in ipairs(pg:GetDescendants()) do if nosso(o) then refinarRail(o,vp) end end
  local active={};local full=false
  for _,o in ipairs(pg:GetDescendants()) do
   if o:IsA("GuiObject") and boards[o.Name] and nosso(o) and visible(o) and o.AbsoluteSize.X>10 and o.AbsoluteSize.Y>10 then
@@ -94,4 +119,5 @@ script.Destroying:Connect(function()
  Run:UnbindFromRenderStep("NexoraUIComposicao")
  for o,v in pairs(saved) do if o.Parent then o.Visible=v end end
  _G.Nexora_UIBloqueada=false
+ _G.Nexora_FecharBoards=nil
 end)

@@ -1,4 +1,4 @@
--- Nexora V3.2.4 - pacote completo
+-- Nexora V3.2.5 - pacote completo
 --[[
 TIPO: Script
 ONDE: ServerScriptService
@@ -144,7 +144,7 @@ local function normalizar(id)
 	return "rbxassetid://" .. num
 end
 
--- Catalogo V3.2.4: definicoes independentes das pecas colocadas no mapa.
+-- Catalogo V3.2.5: definicoes independentes das pecas colocadas no mapa.
 local function encontrarToken(p, id)
  if type(id)~="string" then return nil end
  for _,t in ipairs(boardDe(p).tokens) do if t.id==id then return t end end
@@ -234,17 +234,32 @@ local function importar(p, id)
  if not certo then pecaAviso:FireClient(p, {erro="Model nao autorizado para importacao nesta experiencia."}); return false end
  pacote.Name = nome
  limparModelo(pacote)
- pacote:SetAttribute("AssetId", num)
+ pacote:SetAttribute("AssetId", num);pacote:SetAttribute("CatalogoDono",p.UserId)
  pacote.Parent = pasta
  print("[OrdemP] Model importado: " .. nome)
  return true
+end
+local function arquivarFonte(fonte,pista)
+ local nome=fonte.Name
+ local novo="__NX_"..HttpService:GenerateGUID(false)
+ fonte:SetAttribute("CatalogoOculto",true)
+ fonte:SetAttribute("NomeCatalogoOriginal",nome)
+ fonte.Name=novo
+ -- Mantem as copias fisicas e o examinador apontando para a fonte arquivada.
+ for _,m in ipairs(pecasFolder:GetChildren()) do
+  if m:GetAttribute("Tipo")=="obj" and (m:GetAttribute("Pista")==true)==pista and m:GetAttribute("TokenName")==nome then m:SetAttribute("TokenName",novo) end
+ end
+ if pista then
+  for _,bd in pairs(boards) do for _,v in ipairs(bd.pistas or {}) do if v.modelo==nome then v.modelo=novo end end end
+ end
+ return novo
 end
 local function listaObjetos()
 	local out = {}
 	local pasta = pastaObjetos()
 	if not pasta then return out end
 	for _, c in ipairs(pasta:GetChildren()) do
-		if c:IsA("Model") or c:IsA("BasePart") then
+		if (c:IsA("Model") or c:IsA("BasePart")) and c:GetAttribute("CatalogoOculto")~=true then
 			table.insert(out, c.Name)
 		end
 	end
@@ -437,12 +452,12 @@ local function salvar(agora)
 		store:SetAsync("tabuleiro", { v = 2, pecas = serializarPecas() })
   local catalogo={};for _,m in ipairs(pastaPistas():GetChildren()) do
    if m:GetAttribute("ImagemPista")==true then
-    table.insert(catalogo,{nome=m.Name,imagem=true,frente=m:GetAttribute("Frente"),tras=m:GetAttribute("Tras")})
-   else local id=tonumber(m:GetAttribute("AssetId"));if id then table.insert(catalogo,{nome=m.Name,id=id}) end end
+    table.insert(catalogo,{nome=m.Name,oculto=m:GetAttribute("CatalogoOculto")==true,imagem=true,frente=m:GetAttribute("Frente"),tras=m:GetAttribute("Tras")})
+   else local id=tonumber(m:GetAttribute("AssetId"));if id then table.insert(catalogo,{nome=m.Name,id=id,oculto=m:GetAttribute("CatalogoOculto")==true}) end end
   end
   store:SetAsync("catalogoPistas",catalogo)
   local modelos={};for _,m in ipairs(pastaObjetos():GetChildren()) do
-   local id=tonumber(m:GetAttribute("AssetId"));if id then table.insert(modelos,{nome=m.Name,id=id}) end
+   local id=tonumber(m:GetAttribute("AssetId"));if id then table.insert(modelos,{nome=m.Name,id=id,dono=m:GetAttribute("CatalogoDono"),oculto=m:GetAttribute("CatalogoOculto")==true}) end
   end
   store:SetAsync("catalogoModelos",modelos)
 	end)
@@ -467,7 +482,7 @@ local function carregar()
    if i>300 then break end
    if type(v)=="table" and type(v.nome)=="string" and tonumber(v.id) and not pastaObjetos():FindFirstChild(v.nome) then
     local loaded,model=carregarAsset(tonumber(v.id))
-    if loaded and model then limparModelo(model);model.Name=v.nome;model:SetAttribute("AssetId",tonumber(v.id));model.Parent=pastaObjetos() end
+    if loaded and model then limparModelo(model);model.Name=v.nome;model:SetAttribute("AssetId",tonumber(v.id));model:SetAttribute("CatalogoDono",tonumber(v.dono));model:SetAttribute("CatalogoOculto",v.oculto==true);model.Parent=pastaObjetos() end
    end
   end
  end
@@ -477,12 +492,12 @@ local function carregar()
    if i>300 then break end
    if type(v)=="table" and type(v.nome)=="string" and #v.nome<=48 and v.imagem==true and not pastaPistas():FindFirstChild(v.nome) then
     local f,t=normalizar(v.frente),normalizar(v.tras)
-    if f and t then local m=criarPistaImagem(v.nome,f,t);if m then m.Parent=pastaPistas() end end
+    if f and t then local m=criarPistaImagem(v.nome,f,t);if m then m:SetAttribute("CatalogoOculto",v.oculto==true);m.Parent=pastaPistas() end end
    elseif type(v)=="table" and type(v.nome)=="string" and #v.nome<=48 and tonumber(v.id) and not pastaPistas():FindFirstChild(v.nome) then
     local ok,model=carregarAsset(tonumber(v.id))
     if ok and model then
      limparPista(model)
-     model.Name=v.nome;model:SetAttribute("AssetId",tonumber(v.id));model:SetAttribute("Pista",true);model.Parent=pastaPistas()
+     model.Name=v.nome;model:SetAttribute("CatalogoOculto",v.oculto==true);model:SetAttribute("AssetId",tonumber(v.id));model:SetAttribute("Pista",true);model.Parent=pastaPistas()
     else warn("[Nexora] Pista nao pode ser recarregada: "..v.nome) end
    end
   end
@@ -715,6 +730,7 @@ local function colocar(p,acao,a,b,c)
 		if not pasta:FindFirstChild(nome) then return end
   if not pasta:FindFirstChild(nome):IsA("BasePart") and not pasta:FindFirstChild(nome):FindFirstChildWhichIsA("BasePart",true) then return end
 		local original=pasta:FindFirstChild(nome)
+  if original:GetAttribute("CatalogoOculto")==true then return end
   local ok,cf,size=pcall(function() if original:IsA("BasePart") then return original.CFrame,original.Size end return original:GetBoundingBox() end)
   local m=spawnSeguro(p,"obj",nome,pos,ok and size.X or PECA_W,ok and size.Y or PECA_H,ok and size.Z or nil)
   if m and ok then m:SetAttribute("D",size.Z) end
@@ -772,7 +788,7 @@ pecaControl.OnServerEvent:Connect(function(p, acao, a, b, c)
   limparModelo(pacote)
   if not pacote:FindFirstChildWhichIsA("BasePart",true) then pacote:Destroy();erro("Modelo sem partes 3D.");return end
   if pasta:FindFirstChild(nome) then pacote:Destroy();erro("Nome ja utilizado.");return end
-  pacote.Name=nome;pacote:SetAttribute("AssetId",num);pacote.Parent=pasta;mudou=true
+  pacote.Name=nome;pacote:SetAttribute("AssetId",num);pacote:SetAttribute("CatalogoDono",p.UserId);pacote.Parent=pasta;mudou=true
   local d=dadosDe(p);d.modeloOk=nome;pecaAviso:FireClient(p,d)
   for _,pl in ipairs(Players:GetPlayers()) do if pl~=p then avisar(pl) end end
   return
@@ -794,6 +810,18 @@ pecaControl.OnServerEvent:Connect(function(p, acao, a, b, c)
   -- Apenas o catalogo pessoal: copias colocadas no mapa ficam intactas.
   for i,v in ipairs(bd.tokens) do if v.id==t.id then table.remove(bd.tokens,i);break end end
   bd.mapa[t.id]=nil;mudou=true;avisar(p);return
+ end
+ if acao=="deleteModel" then
+  if type(a)~="string" then return end
+  local fonte=pastaObjetos():FindFirstChild(a)
+  if not fonte then return end
+  local dono=tonumber(fonte:GetAttribute("CatalogoDono"))
+  if not ehMestre(p) and dono~=p.UserId then pecaAviso:FireClient(p,{erro="Somente o dono ou o Mestre apaga este modelo."});return end
+  -- Fonte permanece oculta para reconstruir copias ja colocadas no mapa.
+  arquivarFonte(fonte,false)
+  mudou=true
+  for _,pl in ipairs(Players:GetPlayers()) do avisar(pl) end
+  return
  end
  if acao=="spawn" or acao=="spawnToken" then solicitar(p,acao,a,b,c);return end
  if acao=="limparMapa" then
@@ -928,6 +956,8 @@ pecaControl.OnServerEvent:Connect(function(p, acao, a, b, c)
 		local m = pecaDoCliente(p, a)
 		if not m then return end
 		if not podeMexer(p, m) then return end
+  for pl,sel in pairs(selecionados) do if sel==m then liberar(pl) end end
+  for pl,mov in pairs(movimentacoes) do if mov.m==m then movimentacoes[pl]=nil end end
 		m:Destroy()
 		mudou = true
 		return
@@ -1009,9 +1039,15 @@ pecaControl.OnServerEvent:Connect(function(p, acao, a, b, c)
   end
 
   if acao == "delPista" then
-   if not ehMestre(p) then return end
-   for i,v in ipairs(bd.pistas) do if v.id==tostring(a or "") then table.remove(bd.pistas,i);break end end
-   mudou=true;avisar(p);return
+   if not ehMestre(p) or type(a)~="string" then return end
+   local removida=nil
+   for i,v in ipairs(bd.pistas) do if v.id==a then removida=v;table.remove(bd.pistas,i);break end end
+   if not removida then return end
+   local fonte=pastaPistas():FindFirstChild(removida.modelo)
+   if fonte then arquivarFonte(fonte,true) end
+   mudou=true
+   for _,pl in ipairs(Players:GetPlayers()) do avisar(pl) end
+   return
   end
 
   if acao == "addPista" then

@@ -1,4 +1,4 @@
--- Nexora V3.2.4 - pacote completo
+-- Nexora V3.2.5 - pacote completo
 --[[
 TIPO: Script
 ONDE: ServerScriptService
@@ -56,7 +56,7 @@ end
 local atmosfera = garantir("AtmosferaClima", "Atmosphere")
 local correcao = garantir("CorClima", "ColorCorrectionEffect")
 
-local DENSIDADE_NEVOA = 0.68 -- V3.2.4: nevoa mais forte nas cenas normais
+local DENSIDADE_NEVOA = 0.68 -- V3.2.5: nevoa mais forte nas cenas normais
 local DENSIDADE_NEVOA_SANGUE = 0.82
 local OFFSET_NEVOA = 0      -- pedido: offset 0 em toda cena
 local HAZE_NEVOA = 2.8     -- pedido: Haze reforcado nas cenas normais
@@ -324,7 +324,7 @@ local function escreverNevoa(n)
 end
 
 --==============================================================
--- V3.2.4: uma unica atmosfera, sem resets entre Lua de Sangue e nevoa.
+-- V3.2.5: uma unica atmosfera, sem resets entre Lua de Sangue e nevoa.
 --==============================================================
 local ajustesNevoa={normal={densidade=.68,forca=2.8},sangue={densidade=.82,forca=10}}
 local ultimoAjuste={}
@@ -345,7 +345,8 @@ end
 local function estado()
  return {clima=climaAtual,nevoa=nevooLigada,sangue=climaAtual=="Sangue" and not anacronismoAtivo,
   anacronismo=anacronismoAtivo,duracaoAnacronismo=CICLO_ANACRONISMO,
-  ajustesNevoa={normal=copiar(ajustesNevoa.normal),sangue=copiar(ajustesNevoa.sangue)}}
+  ajustesNevoa={normal=copiar(ajustesNevoa.normal),sangue=copiar(ajustesNevoa.sangue)},
+  nevoaAtual={densidade=atualNevoa.density,forca=atualNevoa.haze}}
 end
 local function avisar()
  for _,p in ipairs(Players:GetPlayers()) do remote:FireClient(p,estado()) end
@@ -372,7 +373,10 @@ local function encerrarAnacronismo()
  anacronismoAtivo=false
  transicionar(climaAtual)
 end
+local syncNevoa=0
 RunService.Heartbeat:Connect(function(dt)
+ syncNevoa=syncNevoa+dt
+ if syncNevoa>=.1 then syncNevoa=0;if trNevoa or trCena or anacronismoAtivo then avisar() end end
  if anacronismoAtivo then
   anacronismoTempo=math.min(CICLO_ANACRONISMO,anacronismoTempo+dt)
   local progress=anacronismoTempo/CICLO_ANACRONISMO
@@ -399,7 +403,7 @@ RunService.Heartbeat:Connect(function(dt)
   trNevoa.tempo=trNevoa.tempo+dt
   local p=math.clamp(trNevoa.tempo/trNevoa.total,0,1)
   atualNevoa=interpolar(trNevoa.de,trNevoa.para,suavizar(p))
-  if p>=1 then atualNevoa=copiar(trNevoa.para);trNevoa=nil end
+  if p>=1 then atualNevoa=copiar(trNevoa.para);trNevoa=nil;avisar() end
  end
  -- Ordem unica por frame impede a cena de sobrescrever a cor da nevoa.
  escrever(atualCena);escreverNevoa(atualNevoa)
@@ -447,6 +451,7 @@ remote.OnServerEvent:Connect(function(plr,acao,valor)
  end
  if not CLIMAS[acao] then return end
  anacronismoAtivo=false
+ if acao=="Sangue" then nevooLigada=true end
  transicionar(acao)
 end)
 Players.PlayerRemoving:Connect(function(p) ultimoAjuste[p]=nil end)
@@ -455,4 +460,4 @@ Players.PlayerAdded:Connect(function(p)
 end)
 -- A flag e a atmosfera comecam ambas desligadas, antes de qualquer pedido.
 escrever(atualCena);escreverNevoa(atualNevoa)
-print("[ClimaServer] V3.2.4 pronto; nevoa inicial OFF")
+print("[ClimaServer] V3.2.5 pronto; nevoa inicial OFF")

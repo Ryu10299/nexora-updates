@@ -1,4 +1,4 @@
--- Nexora V3.2.4 - pacote completo
+-- Nexora V3.2.5 - pacote completo
 --[[
 TIPO: LocalScript
 ONDE: StarterPlayer > StarterPlayerScripts
@@ -319,7 +319,7 @@ local btnCriar = criar("TextButton", {
 	Name = "Criar",
 	AnchorPoint = Vector2.new(1, 1),
 	Position = UDim2.new(1, 0, 1, 0),
-	Size = UDim2.new(1, 0, 0, 26),
+	Size = UDim2.new(1, 0, 0, 32),
 	BackgroundColor3 = COR.ciano,
 	Text = "Adicionar",
 	TextColor3 = COR.fundo,
@@ -353,26 +353,33 @@ criar("UIStroke", { Color = COR.ciano, Thickness = 2, Transparency = 0.25 }, btn
 local btnCam=criar("TextButton",{Name="BotaoCam",AnchorPoint=Vector2.new(1,0),Text="Cam",Size=UDim2.fromOffset(54,54),BackgroundColor3=COR.painel,TextColor3=COR.branco,TextSize=13,Font=Enum.Font.GothamBold,BorderSizePixel=0,ZIndex=10,Visible=false},gui)
 canto(8,btnCam);criar("UIStroke",{Color=COR.ciano,Thickness=2,Transparency=.25},btnCam)
 btnCam.Activated:Connect(function()
- if _G.Nexora_CamClique then _G.Nexora_CamClique() else warn("[Nexora] Instale CamGui e CamServer da V3.2.4.") end
+ if _G.Nexora_CamClique then _G.Nexora_CamClique() else warn("[Nexora] Instale CamGui e CamServer da V3.2.5.") end
 end)
 local function ajustarTamanhos()
  local cam=workspace.CurrentCamera
  local vp=(cam and cam.ViewportSize) or Vector2.new(1280,720)
  local celular=UIS.TouchEnabled==true and UIS.KeyboardEnabled~=true
  local bw=math.min(celular and 300 or 320,math.max(220,vp.X-24))
- local bh=math.min(760,math.max(540,vp.Y-24))
+ local bh=math.min(760,math.max(328,vp.Y-24))
  painel.Size=UDim2.fromOffset(bw,bh)
  escala.Scale=math.min(1,math.max(.1,(vp.Y-24)/bh),math.max(.1,(vp.X-24)/bw))
  painel.AnchorPoint=Vector2.new(0,.5)
  painel.Position=UDim2.new(0,12,.5,0)
  -- Pastas acima, catalogo no centro e acoes abaixo: board vertical.
+ local baixo=bh<480
+ local pastaH=baixo and 64 or 96
+ local actionSide=baixo and 44 or 62
+ local actionsH=2*actionSide+8
+ local footerH=32
+ local actionTop=bh-16-footerH-8-actionsH
  abas.Position=UDim2.fromOffset(0,28)
- abas.Size=UDim2.new(1,0,0,96)
+ abas.Size=UDim2.new(1,0,0,pastaH)
  abas.ScrollBarThickness=3
  local foldersLayout=abas:FindFirstChildOfClass("UIListLayout")
  if foldersLayout then foldersLayout.VerticalAlignment=Enum.VerticalAlignment.Top end
- grade.Position=UDim2.fromOffset(0,132)
- grade.Size=UDim2.new(1,0,1,-304)
+ local gridTop=28+pastaH+8
+ grade.Position=UDim2.fromOffset(0,gridTop)
+ grade.Size=UDim2.new(1,0,0,math.max(56,actionTop-gridTop-8))
  local gridLayout=grade:FindFirstChildOfClass("UIGridLayout")
  if gridLayout then
   local count=bw<280 and 3 or 4
@@ -380,11 +387,13 @@ local function ajustarTamanhos()
   gridLayout.CellSize=UDim2.fromOffset(cell,cell)
   gridLayout.FillDirectionMaxCells=count
  end
- local side=math.min(62,math.floor((bw-28)/3))
+ local side=math.min(actionSide,math.floor((bw-28)/3))
+ local gap=8
+ local start=math.max(0,(bw-16-(3*side+2*gap))/2)
  for i,item in ipairs(acoes) do
   local btn=btnAcao[item.chave]
   btn.Size=UDim2.fromOffset(side,side)
-  btn.Position=UDim2.new(0,((i-1)%3)*(side+6),1,-164+math.floor((i-1)/3)*64)
+  btn.Position=UDim2.fromOffset(start+((i-1)%3)*(side+gap),actionTop+math.floor((i-1)/3)*(side+gap))
   btn.TextSize=celular and 10 or 11
  end
  local lado=celular and 38 or 54
@@ -414,9 +423,12 @@ end)
 local btnLimpar=criar("TextButton",{Name="LimparMapa",Text="Limpar",Position=UDim2.new(1,-70,0,186),Size=UDim2.fromOffset(62,62),TextWrapped=true,BackgroundColor3=COR.card,TextColor3=COR.ruim,TextSize=12,Font=Enum.Font.GothamBold,BorderSizePixel=0,Visible=false},painel);canto(6,btnLimpar)
 local function ajustarLimpar()
  local bw=painel.Size.X.Offset
- local side=math.min(62,math.floor((bw-28)/3))
+ local bh=painel.Size.Y.Offset
+ local side=math.min(bh<480 and 44 or 62,math.floor((bw-28)/3))
+ local start=math.max(0,(bw-16-(3*side+16))/2)
+ local actionTop=bh-16-32-8-(2*side+8)
  btnLimpar.Size=UDim2.fromOffset(side,side)
- btnLimpar.Position=UDim2.new(0,2*(side+6),1,-100)
+ btnLimpar.Position=UDim2.fromOffset(start+2*(side+8),actionTop+side+8)
 end
 ajustarLimpar()
 if workspace.CurrentCamera then workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(ajustarLimpar) end
@@ -543,23 +555,24 @@ atualizarAbas = function()
 		local ativo = (pastaAtual == nome)
 		local b = criar("TextButton", {
 			Name = "Aba_" .. i,
-			Size = UDim2.fromOffset(116, 26),
+			Size = UDim2.new(1,-6,0,32),
 			BackgroundColor3 = (nome=="TODAS" or nome=="3DModelos" or nome=="Pistas") and Color3.fromRGB(0,0,0) or corPasta((dados.cores or {})[nome]),
 			Text = nome=="TODAS" and "Todos" or (nome=="3DModelos" and "Modelos" or nome),
 			TextColor3 = (dados.cores or {})[nome]=="Branca" and COR.fundo or COR.branco,
-			TextSize = 10,
-			Font = ativo and Enum.Font.GothamBold or Enum.Font.GothamMedium,
+			TextSize = 11,
+   TextStrokeTransparency=1,
+			Font = Enum.Font.GothamMedium,
 			AutoButtonColor = false,
 			BorderSizePixel = 0,
 			LayoutOrder = i,
 		}, abas)
 		canto(5, b)
-		criar("UIStroke", { Color = ativo and COR.ciano or COR.borda, Thickness = ativo and 2 or 1, Transparency = ativo and 0 or 0.4 }, b)
+		criar("UIStroke", { Color = ativo and COR.branco or COR.borda, Thickness = 1, Transparency = ativo and 0.4 or 0.65, ApplyStrokeMode=Enum.ApplyStrokeMode.Border }, b)
 
   if nome~="TODAS" and nome~="3DModelos" and nome~="Pistas" then
    b.TextXAlignment=Enum.TextXAlignment.Left;b.TextTruncate=Enum.TextTruncate.AtEnd
    criar("UIPadding",{PaddingLeft=UDim.new(0,5),PaddingRight=UDim.new(0,24)},b)
-   local dots=criar("TextButton",{Name="OpcoesPasta",AnchorPoint=Vector2.new(1,0),Position=UDim2.new(1,0,0,0),Size=UDim2.fromOffset(24,26),Text="...",BackgroundColor3=COR.card2,TextColor3=COR.ciano,TextSize=13,BorderSizePixel=0,ZIndex=3},b)
+   local dots=criar("TextButton",{Name="OpcoesPasta",AnchorPoint=Vector2.new(1,0),Position=UDim2.new(1,0,0,0),Size=UDim2.fromOffset(30,32),Text="...",BackgroundColor3=COR.card2,TextColor3=COR.ciano,TextSize=13,BorderSizePixel=0,ZIndex=3},b)
    dots.Activated:Connect(function() abrirMenuPasta(nome) end)
   end
 
@@ -572,7 +585,7 @@ atualizarAbas = function()
 
 	local mais = criar("TextButton", {
 		Name = "Nova",
-		Size = UDim2.fromOffset(116, 26),
+		Size = UDim2.new(1,-6,0,32),
 		BackgroundColor3 = COR.card2,
 		Text = "+",
 		TextColor3 = COR.ciano,
@@ -650,7 +663,7 @@ atualizarGrade = function()
     if clone:IsA("BasePart") then local wrap=Instance.new("Model");clone.Parent=wrap;wrap.PrimaryPart=clone;clone=wrap end
     for _,o in ipairs(clone:GetDescendants()) do
      if o:IsA("LuaSourceContainer") then o:Destroy()
-     elseif o:IsA("BasePart") then o.LocalTransparencyModifier=0 end
+     elseif o:IsA("BasePart") then o.LocalTransparencyModifier=0;if original:GetAttribute("ImagemPista")==true then o.Transparency=1 end end
     end
     clone.Parent=vp
     local ok,cf,size=pcall(function() return clone:GetBoundingBox() end)
@@ -694,19 +707,19 @@ atualizarGrade = function()
 			Name = "Pasta",
 			AnchorPoint = Vector2.new(1, 0),
 			Position = UDim2.new(1, -1, 0, 1),
-			Size = UDim2.fromOffset(15, 15),
+			Size = UDim2.fromOffset(28, 28),
 			BackgroundColor3 = COR.fundo,
 			BackgroundTransparency = 0.15,
 			Text = "...",
 			TextColor3 = COR.ciano,
-			TextSize = 9,
+			TextSize = 12,
 			Font = Enum.Font.GothamBold,
 			AutoButtonColor = false,
 			BorderSizePixel = 0,
 			ZIndex = 3,
 		}, card)
 		canto(4, bPasta)
-		bPasta.Activated:Connect(function() abrirMenuPasta(item.ref) end)
+		bPasta.Activated:Connect(function() arrasteBoard=nil;abrirMenuPasta(item.ref,item.pista and "pista" or (item.obj and "modelo" or "token")) end)
 	end
 end
 
@@ -741,13 +754,19 @@ local function painelMenu(titulo)
 		Font = Enum.Font.GothamBold,
 		TextXAlignment = Enum.TextXAlignment.Left,
 	}, menu)
-	return menu
+ local scale=criar("UIScale",{Scale=1},menu)
+ local function adaptarMenu()
+  local cam=workspace.CurrentCamera;local vp=cam and cam.ViewportSize or Vector2.new(1280,720)
+  scale.Scale=math.min(1,(vp.X-24)/math.max(1,menu.Size.X.Offset),(vp.Y-24)/math.max(1,menu.Size.Y.Offset))
+ end
+ menu:GetPropertyChangedSignal("Size"):Connect(adaptarMenu);adaptarMenu()
+ return menu
 end
 
 local function botaoMenu(pai, y, texto, cor, funcao)
 	local b = criar("TextButton", {
 		Position = UDim2.fromOffset(12, y),
-		Size = UDim2.new(1, -24, 0, 26),
+		Size = UDim2.new(1, -24, 0, 38),
 		BackgroundColor3 = COR.card,
 		Text = texto,
 		TextColor3 = cor or COR.branco,
@@ -762,15 +781,16 @@ local function botaoMenu(pai, y, texto, cor, funcao)
 	return b
 end
 
-abrirMenuPasta = function(id)
+abrirMenuPasta = function(id,tipoItem)
 	-- id pode ser o ID de uma imagem ou o nome de uma pasta
 	local ehPasta = false
 	for _, n in ipairs(dados.pastas) do
 		if n == id then ehPasta = true end
 	end
 
-	if ehPasta then
+	if ehPasta and not tipoItem then
 		local p = painelMenu("PASTA: " .. id)
+  p.Size=UDim2.fromOffset(270,214)
 		local campo = criar("TextBox", {
 			Position = UDim2.fromOffset(12, 34),
 			Size = UDim2.new(1, -24, 0, 26),
@@ -791,24 +811,35 @@ abrirMenuPasta = function(id)
 			pastaAtual = novo
 			fecharMenu()
 		end)
-		botaoMenu(p, 98, "Apagar pasta (os tokens ficam)", COR.ruim, function()
+		botaoMenu(p, 110, "Apagar pasta (os tokens ficam)", COR.ruim, function()
 			pecaControl:FireServer("delFolder", id)
 			if pastaAtual == id then pastaAtual = "TODAS" end
 			fecharMenu()
 		end)
-		botaoMenu(p, 136, "Fechar", COR.fraco, fecharMenu)
+		botaoMenu(p, 164, "Fechar", COR.fraco, fecharMenu)
 		return
 	end
 
-	local p = painelMenu("OPCOES DO TOKEN")
- p.Size=UDim2.fromOffset(270,330)
+	local p = painelMenu(tipoItem=="pista" and "OPCOES DA PISTA" or (tipoItem=="modelo" and "OPCOES DO MODELO" or "OPCOES DO TOKEN"))
+ p.Size=UDim2.fromOffset(270,344)
  local content=criar("ScrollingFrame",{Position=UDim2.fromOffset(0,30),Size=UDim2.new(1,0,1,-64),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,ScrollBarThickness=3,BackgroundTransparency=1,BorderSizePixel=0,ZIndex=51},p)
  local isToken=false
  for _,t in ipairs(dados.tokens or {}) do if t.id==id then isToken=true end end
  local offset=0
- if isToken then
+ if isToken or tipoItem=="token" then
   botaoMenu(content,0,"Apagar token do board",COR.ruim,function() pecaControl:FireServer("deleteToken",id);fecharMenu() end)
-  offset=32
+  offset=44
+ elseif tipoItem=="modelo" then
+  botaoMenu(content,0,"Apagar modelo do board",COR.ruim,function() pecaControl:FireServer("deleteModel",id);fecharMenu() end)
+  offset=44
+ elseif tipoItem=="pista" and souMestre then
+  botaoMenu(content,0,"Apagar pista do board",COR.ruim,function() pecaControl:FireServer("delPista",id);fecharMenu() end)
+  offset=44
+ end
+ if tipoItem=="modelo" or tipoItem=="pista" then
+  criar("TextLabel",{Position=UDim2.fromOffset(12,offset),Size=UDim2.new(1,-24,0,76),Text="Remove do catalogo. Copias ja colocadas no mapa permanecem. Para apaga-las, use Apagar e clique na peca.",TextWrapped=true,TextSize=12,TextColor3=COR.branco,BackgroundTransparency=1},content)
+  botaoMenu(p,294,"Fechar",COR.fraco,fecharMenu)
+  return
  end
  botaoMenu(p,294,"Fechar",COR.fraco,fecharMenu)
 	local y = offset
@@ -820,7 +851,7 @@ abrirMenuPasta = function(id)
 			pecaControl:FireServer("assign", id, op[2])
 			fecharMenu()
 		end)
-		y = y + 30
+		y = y + 44
 	end
 	botaoMenu(content, y, "Nova pasta...", COR.ciano, function()
 		abrirNovaPasta()
@@ -839,7 +870,7 @@ abrirSeletorCor=function(p,y,selected,onChange)
 end
 abrirNovaPasta = function()
  local p=painelMenu("NOVA PASTA")
- p.Size=UDim2.fromOffset(280,240)
+ p.Size=UDim2.fromOffset(280,268)
  local campo=criar("TextBox",{Name="NomeNovaPasta",Position=UDim2.fromOffset(12,38),Size=UDim2.new(1,-24,0,28),BackgroundColor3=COR.painel,Text="",PlaceholderText="nome da pasta",TextColor3=COR.branco,TextSize=11,ClearTextOnFocus=false,BorderSizePixel=0},p);canto(6,campo)
  local cor="Azul"
  abrirSeletorCor(p,76,cor,function(v) cor=v end)
@@ -848,7 +879,7 @@ abrirNovaPasta = function()
   if nome and nome~="" then pecaControl:FireServer("newFolder",nome,cor);pastaAtual=nome end
   fecharMenu()
  end)
- botaoMenu(p,208,"Cancelar",COR.fraco,fecharMenu)
+ botaoMenu(p,220,"Cancelar",COR.fraco,fecharMenu)
 end
 
 --==============================================================
@@ -957,6 +988,7 @@ local function criarVisual(m)
 			if p:IsA("BasePart") then
 				p.Anchored = true
     p.LocalTransparencyModifier=0
+    if original:GetAttribute("ImagemPista")==true then p.Transparency=1 end
 				p.CanCollide = false
 				p.CanTouch = false
 				p.CastShadow = false
@@ -1253,7 +1285,7 @@ local function terminarArrasto(enviar)
 	end
 end
 
--- V3.2.4: plano estavel da V3.2.4, limite por gesto e clique sem deslocamento.
+-- V3.2.5: plano estavel da V3.2.5, limite por gesto e clique sem deslocamento.
 local LIMITE_ARRASTO=30 -- studs a partir do inicio; Alt remove somente este limite
 local function iniciarArrasto(m,x,y,pontoPego)
  local cam=workspace.CurrentCamera
@@ -1354,7 +1386,7 @@ end)
 --==============================================================
 -- CLIQUE NO MAPA
 --==============================================================
--- V3.2.4: touchpad exclusivo de pecas; o dedo nao precisa acompanhar a hitbox.
+-- V3.2.5: touchpad exclusivo de pecas; o dedo nao precisa acompanhar a hitbox.
 local function celularReal() return UIS.TouchEnabled==true and UIS.KeyboardEnabled~=true end
 local pad=criar("Frame",{Name="ControlePecaTouch",AnchorPoint=Vector2.new(0,.5),Position=UDim2.new(0,12,.5,0),Size=UDim2.fromOffset(178,216),BackgroundColor3=COR.painel,Visible=false,ZIndex=70},gui);canto(10,pad)
 criar("TextLabel",{Position=UDim2.fromOffset(8,4),Size=UDim2.new(1,-16,0,24),Text="Mover seleção",TextColor3=COR.ciano,TextSize=13,BackgroundTransparency=1,ZIndex=71},pad)
@@ -1579,7 +1611,7 @@ task.spawn(function()
 	end
 end)
 
--- V3.2.4: 1/2 escolhem aparencia, T inverte, Z gira 180 e F alterna luz.
+-- V3.2.5: 1/2 escolhem aparencia, T inverte, Z gira 180 e F alterna luz.
 
 --==============================================================
 -- BOTOES DO BOARD
@@ -1591,7 +1623,8 @@ local function alternarBoard(forcar)
 	else
 		abrir = forcar and true or false
 	end
-	painel.Visible = abrir
+	if abrir and _G.Nexora_FecharBoards then _G.Nexora_FecharBoards("tokens") end
+ painel.Visible = abrir
 	selBorda.Visible = false
 	for _, al in ipairs(alcas) do al.Visible = false end
 	if not abrir then

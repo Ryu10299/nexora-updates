@@ -1,4 +1,4 @@
--- Nexora V3.2.4 - pacote completo
+-- Nexora V3.2.5 - pacote completo
 --[[
 TIPO: LocalScript
 ONDE: StarterPlayer > StarterPlayerScripts
@@ -359,6 +359,9 @@ local anacronismoAtivo = false
 local remote = nil
 local ajustesNevoa={normal={densidade=.68,forca=2.8},sangue={densidade=.82,forca=10}}
 local sliders={}
+local visualNevoa={densidade=0,forca=0}
+local atualServidor={densidade=0,forca=0}
+local ultimoModoNevoa="normal"
 local arrastoNevoa=nil
 local pendenteNevoa=nil
 local ultimoEnvioNevoa=0
@@ -366,7 +369,7 @@ local function modoNevoa() return emSangue and "sangue" or "normal" end
 local function desenharSliders()
  local modo=modoNevoa();local ajuste=ajustesNevoa[modo]
  for chave,slider in pairs(sliders) do
-  local v=ajuste[chave];local t=math.clamp(v/slider.max,0,1)
+  local v=(arrastoNevoa or pendenteNevoa) and ajuste[chave] or visualNevoa[chave];local t=math.clamp(v/slider.max,0,1)
   slider.fill.Size=UDim2.new(t,0,1,0)
   slider.handle.Position=UDim2.new(t,0,.5,0)
   slider.value.Text=string.format(chave=="densidade" and "%.2f" or "%.1f",v)
@@ -428,7 +431,12 @@ UserInputService.InputEnded:Connect(function(input)
   moverSlider(drag.slider,input.Position.X);enviarAjuste(true);arrastoNevoa=nil
  end
 end)
-RunService.Heartbeat:Connect(function() enviarAjuste(false) end)
+RunService.Heartbeat:Connect(function(dt)
+ enviarAjuste(false)
+ local a=1-math.exp(-12*math.max(0,dt or .016))
+ for _,k in ipairs({"densidade","forca"}) do visualNevoa[k]=visualNevoa[k]+(atualServidor[k]-visualNevoa[k])*a end
+ desenharSliders()
+end)
 desenharSliders()
 
 local function destacar(id)
@@ -494,6 +502,10 @@ local function conectar(r)
 			destacar(estado.clima)
 		end
 		if estado.nevoa ~= nil then nevooLigada = estado.nevoa end
+  if type(estado.nevoaAtual)=="table" then
+   if type(estado.nevoaAtual.densidade)=="number" then atualServidor.densidade=estado.nevoaAtual.densidade end
+   if type(estado.nevoaAtual.forca)=="number" then atualServidor.forca=estado.nevoaAtual.forca end
+  end
   if type(estado.ajustesNevoa)=="table" and not arrastoNevoa and not pendenteNevoa then
    for _,modo in ipairs({"normal","sangue"}) do
     local a=estado.ajustesNevoa[modo]
@@ -504,7 +516,7 @@ local function conectar(r)
 		if estado.anacronismo ~= nil then anacronismoAtivo = (estado.anacronismo == true) end
 		atualizarNevoa()
 		atualizarAnacronismo()
-		log("servidor: " .. tostring(estado.clima) .. " | nevoa=" .. tostring(estado.nevoa))
+		-- Atualizacao silenciosa da intensidade atual.
 	end)
 	pcall(function() r:FireServer("Estado") end)
 end
@@ -542,6 +554,7 @@ local function escolher(id)
  enviarAjuste(true);arrastoNevoa=nil
 	selecionado = id
 	emSangue = (id == "Sangue")
+ if emSangue then nevooLigada=true end
  desenharSliders()
 	destacar(id)
 	atualizarNevoa()
@@ -583,6 +596,7 @@ local function altura()
 end
 
 local function abrir()
+ if _G.Nexora_FecharBoards then _G.Nexora_FecharBoards("clima") end
 	if _G.InventarioFechar then pcall(_G.InventarioFechar) end
 	aberto = true
 	board.Visible = true

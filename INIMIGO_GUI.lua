@@ -1,4 +1,4 @@
--- Nexora Tabletop V3.2.4
+-- Nexora Tabletop V3.2.5
 -- TIPO: LocalScript | ONDE: StarterPlayer > StarterPlayerScripts | NOME: InimigoGui
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
@@ -13,7 +13,7 @@ local rem=RS:WaitForChild("OrdemRemotes",25)
 if not rem then warn("[Nexora] InimigoGui: FichaServer indisponivel.");return end
 local get=rem:WaitForChild("InimigosDados",10)
 local control=rem:WaitForChild("InimigosControl",10)
-if not get or not get:IsA("RemoteFunction") or not control or not control:IsA("RemoteFunction") then warn("[Nexora] InimigoGui: atualize FichaServer para V3.2.4.");return end
+if not get or not get:IsA("RemoteFunction") or not control or not control:IsA("RemoteFunction") then warn("[Nexora] InimigoGui: atualize FichaServer para V3.2.5.");return end
 local C={bg=Color3.fromRGB(8,11,22),panel=Color3.fromRGB(13,19,34),card=Color3.fromRGB(23,33,58),cyan=Color3.fromRGB(0,224,255),white=Color3.fromRGB(232,240,255),red=Color3.fromRGB(255,84,112)}
 local function make(cl,props,parent)
  local o=Instance.new(cl)
@@ -162,6 +162,7 @@ abrir=function(value)
  if value==false then board.Visible=false;fecharModal();return end
  local ok,d=pcall(function() return get:InvokeServer() end)
  if not ok or type(d)~="table" or d.erro then return end
+ if _G.Nexora_FecharBoards then _G.Nexora_FecharBoards("inimigos") end
  data=d;board.Visible=true;refresh()
 end
 _G.Nexora_InimigosAbrir=abrir
