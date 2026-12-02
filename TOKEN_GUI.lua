@@ -1,4 +1,4 @@
--- Nexora V3.1 - pacote completo
+-- Nexora V3.2.1 - pacote completo
 --[[
 TIPO: LocalScript
 ONDE: StarterPlayer > StarterPlayerScripts
@@ -291,6 +291,7 @@ local acoes = {
 	{ chave = "revelar", texto = "Revelar", cor = COR.ciano },
 	{ chave = "apagar", texto = "Apagar", cor = COR.ruim },
 	{ chave = "redim", texto = "Redimensionar", cor = COR.roxo },
+ { chave = "colisao", texto = "Colisão", cor = COR.ciano },
 }
 
 for i, a in ipairs(acoes) do
@@ -389,7 +390,7 @@ task.spawn(function()
 end)
 
 
-local btnLimpar=criar("TextButton",{Name="LimparMapa",Text="Limpar",Position=UDim2.new(1,-138,0,138),Size=UDim2.fromOffset(138,26),BackgroundColor3=COR.card,TextColor3=COR.ruim,TextSize=12,Font=Enum.Font.GothamBold,BorderSizePixel=0,Visible=false},painel);canto(6,btnLimpar)
+local btnLimpar=criar("TextButton",{Name="LimparMapa",Text="Limpar",Position=UDim2.new(1,-138,0,170),Size=UDim2.fromOffset(138,26),BackgroundColor3=COR.card,TextColor3=COR.ruim,TextSize=12,Font=Enum.Font.GothamBold,BorderSizePixel=0,Visible=false},painel);canto(6,btnLimpar)
 btnLimpar.Activated:Connect(function()
  if not souMestre then return end
  if gui:FindFirstChild("ConfirmarLimparMapa") then return end
@@ -452,25 +453,17 @@ local function limparId(t)
 	local s = tostring(t or "")
 	local melhor = nil
 	for num in string.gmatch(s, "%d+") do
-		if #num >= 5 and #num <= 18 then
+		if #num >= 1 and #num <= 20 then
 			if not melhor or #num > #melhor then melhor = num end
 		end
 	end
 	return melhor
 end
 
-local avisoMapa=criar("TextLabel",{Name="AvisoMapa",AnchorPoint=Vector2.new(.5,1),Position=UDim2.new(.5,0,1,-18),Size=UDim2.new(1,-120,0,54),Text="",TextWrapped=true,TextSize=14,Font=Enum.Font.GothamBold,TextColor3=COR.branco,BackgroundColor3=COR.painel,Visible=false,ZIndex=88},gui);canto(8,avisoMapa)
-local versaoAviso=0
-local function mostrarAvisoMapa(texto)
- versaoAviso=versaoAviso+1;local v=versaoAviso
- avisoMapa.Text=texto;avisoMapa.Visible=true
- task.delay(5,function() if versaoAviso==v then avisoMapa.Visible=false end end)
-end
-
 local function aplicarDados(d)
 	if type(d) ~= "table" then return end
- if d.erro then mostrarAvisoMapa(d.erro);warn("[OrdemP] "..d.erro);return end
- if d.aviso then mostrarAvisoMapa(d.aviso);return end
+ if d.erro then warn("[OrdemP] "..d.erro);return end
+ if d.aviso then return end
  if d.imagens==nil and d.objetos==nil and d.papel==nil then return end
 	dados = d
 	souMestre = (d.papel == "Mestre")
@@ -832,11 +825,12 @@ end
 --==============================================================
 -- VISUAL NO MAPA
 --==============================================================
-local function souDono(m)
+local function souDono(m,movimento)
  if m:GetAttribute("Pista")==true and not souMestre then return false end
  local donoLock=m:GetAttribute("SelecionadorId")
  if donoLock and donoLock~=player.UserId then return false end
 	if souMestre then return true end
+ if movimento and m:GetAttribute("MovimentoLivre")==true then return true end
 	local d = tonumber(m:GetAttribute("Dono"))
 	if d == nil or d == 0 then return true end   -- token antigo, sem dono
 	return d == player.UserId
@@ -1104,179 +1098,39 @@ local function pontoNoPlano(x, y, plano)
 	return raio.Origin + raio.Direction * t
 end
 
-local function novoGrid(excluir,cliente)
- local grid={celulas={},contador=0,excluir=excluir,passo=0.5,altura=2.5,margem=0.03}
- local rp=RaycastParams.new();rp.FilterType=Enum.RaycastFilterType.Exclude
- rp.RespectCanCollide=true;rp.IgnoreWater=true
- local op=OverlapParams.new();op.FilterType=Enum.RaycastFilterType.Exclude;op.RespectCanCollide=true
- local probe=Instance.new("Part")
- probe.Name=cliente and "NexoraGridProbeLocal" or "NexoraGridProbeServer";probe.Anchored=true;probe.CanCollide=false
- probe.CanTouch=false;probe.CanQuery=false;probe.Transparency=1
- probe.Parent=workspace
- grid.probe=probe
- function grid:params()
-  local list=self.excluir();table.insert(list,self.probe)
-  rp.FilterDescendantsInstances=list;op.FilterDescendantsInstances=list
-  return rp,op
- end
- function grid:chave(p)
-  return math.floor(p.X/self.passo)..":"..math.floor(p.Z/self.passo)..":"..math.floor(p.Y/0.5)
- end
- function grid:anotar(p,valido)
-  self.contador=self.contador+1
-  -- Limita memoria; reconsulta os pontos em cada uso para mapas dinamicos.
-  if self.contador>2048 then self.celulas={};self.contador=0 end
-  self.celulas[self:chave(p)]={p=p,valido=valido,t=os.clock()}
- end
- function grid:piso(x,z,y)
-  local params,over=self:params()
-  local footprint=Vector3.new(.6,.12,.6)
-  -- Nunca inicia a busca dentro do degrau: levanta o volume ate estar livre.
-  -- O cast descendente do pe encontra o TOPO, nao o piso sob a escada.
-  for i=0,20 do
-   local lifted=y+.08+i*(self.altura/20)
-   self.probe.Shape=Enum.PartType.Cylinder
-   self.probe.Size=Vector3.new(.12,.6,.6)
-   self.probe.CFrame=CFrame.new(x,lifted+.06,z)*CFrame.Angles(0,0,math.pi/2)
-   local occupied=false
-   for _,part in ipairs(workspace:GetPartsInPart(self.probe,over)) do
-    if part.CanCollide then occupied=true;break end
-   end
-   if not occupied then
-    local hit=workspace:Blockcast(CFrame.new(x,lifted+.06,z),footprint,Vector3.new(0,-(lifted-y+self.altura+.25),0),params)
-    if hit and hit.Normal.Y>=.55 and hit.Instance:GetAttribute("NexoraPiso")~=false then
-     local supportY=lifted-hit.Distance
-     return Vector3.new(x,supportY,z)
-    end
-    -- Cast iniciado fora do volume tambem funciona em lajes finas.
-    -- Se nao houver apoio, nao troca silenciosamente para outro andar.
-    if i==20 then return nil end
-   end
-  end
-  return nil
- end
- -- Busca a face INFERIOR: apoio no teto, nunca a face de cima da laje.
- function grid:teto(x,z,y,alcance)
-  local params=self:params()
-  local start=Vector3.new(x,y-(alcance and .12 or self.altura+.08),z)
-  local distance=alcance or (self.altura*2+.5)
-  local hit=workspace:Raycast(start,Vector3.new(0,distance+.12,0),params)
-  if hit and hit.Normal.Y<=-.55 and hit.Instance:GetAttribute("NexoraPiso")~=false then return hit.Position end
-  return nil
- end
- function grid:livre(m,pe,w,h,d)
-  if cliente then return true end
-  local _,overlap=self:params()
-  local obj=m:GetAttribute("Tipo")=="obj"
-  w=w or tonumber(m:GetAttribute("W")) or 2.6
-  h=h or tonumber(m:GetAttribute("H")) or 3.8
-  d=d or tonumber(m:GetAttribute("D")) or w
-  local sinal=m:GetAttribute("Invertido")==true and -1 or 1
-  local center=pe+Vector3.new(0,sinal*(obj and h/2 or 0.06),0)
-  self.probe.Shape=obj and Enum.PartType.Block or Enum.PartType.Cylinder
-  self.probe.Size=obj and Vector3.new(w,math.max(.1,h),d) or Vector3.new(.12,.6,.6)
-  self.probe.CFrame=CFrame.new(center)*(obj and CFrame.Angles(0,math.rad(tonumber(m:GetAttribute("RotacaoY")) or 0),0) or CFrame.Angles(0,0,math.pi/2))
-  for _,part in ipairs(workspace:GetPartsInPart(self.probe,overlap)) do
-   if part.CanCollide then return false end
-  end
-  -- Terrain nao e retornado por GetPartsInPart. Volume de teste em seis direcoes.
-  local params=self:params()
-  local size=obj and Vector3.new(w,math.max(.1,h),d) or Vector3.new(.6,.12,.6)
-  for _,v in ipairs({Vector3.new(size.X/2,0,0),Vector3.new(-size.X/2,0,0),Vector3.new(0,size.Y/2,0),Vector3.new(0,-size.Y/2,0),Vector3.new(0,0,size.Z/2),Vector3.new(0,0,-size.Z/2)}) do
-   local hit=workspace:Raycast(center,v,params)
-   if hit and hit.Instance==workspace.Terrain then return false end
-  end
-  return true
- end
- function grid:destino(m,p,camada,w,h,d)
-  local invertido=m:GetAttribute("Invertido")==true
-  local floor
-  if invertido then floor=self:teto(p.X,p.Z,camada or p.Y) else floor=self:piso(p.X,p.Z,camada or p.Y) end
-  if not floor then self:anotar(p,false);return nil end
-  -- Um unico cast do volume inteiro apoia todas as bordas do disco,
-  -- inclusive entre dois degraus. Nao media os raios de pisos diferentes.
-  local dest=Vector3.new(p.X,floor.Y+(invertido and -self.margem or self.margem),p.Z)
-  local valid=self:livre(m,dest,w,h,d)
-  self:anotar(dest,valid)
-  if valid then return dest end
-  return nil
- end
- function grid:plano(cam,x,y,altura,depthRef)
-  local ray=cam:ViewportPointToRay(x,y)
-  local den=ray.Direction.Y
-  local depth=depthRef or math.max(2,math.abs(cam.CFrame.Position.Y-altura)*2)
-  local finite=ray.Origin+ray.Direction*depth
-  if math.abs(den)>.08 then
-   local t=(altura-ray.Origin.Y)/den
-   if t>0 and t<math.huge then
-    local ground=ray.Origin+ray.Direction*t
-    local blend=math.clamp((math.abs(den)-.08)/.17,0,1)
-    return finite*(1-blend)+ground*blend
-   end
-  end
-  -- Horizonte usa profundidade do token, sem teto fixo de 200 studs.
-  return finite
- end
- function grid:superficieCursor(cam,x,y,invertido)
-  local ray=cam:ViewportPointToRay(x,y)
-  local params=self:params()
-  local now=os.clock()
-  if not self.mapReach or now-(self.boundsTime or 0)>.5 then
-   local extent=1024
-   for _,part in ipairs(workspace:GetDescendants()) do
-    if part:IsA("BasePart") then extent=math.max(extent,part.Position.Magnitude+part.Size.Magnitude) end
-   end
-   self.mapReach=extent;self.boundsTime=now
-  end
-  local reach=cam.CFrame.Position.Magnitude+self.mapReach+1024
-  local travelled=0;local start=ray.Origin
-  -- Extensao dinamica ao tamanho do mapa; trechos <=12000 por limite da API.
-  while travelled<reach do
-   local length=math.min(12000,reach-travelled)
-   local hit=workspace:Raycast(start,ray.Direction*length,params)
-   if hit then
-    travelled=travelled+(hit.Position-start).Magnitude+.03
-    if (invertido and hit.Normal.Y<=-.55 or not invertido and hit.Normal.Y>=.55) and hit.Instance:GetAttribute("NexoraPiso")~=false then return hit.Position end
-    start=hit.Position+ray.Direction*.03
-   else
-    travelled=travelled+length;start=start+ray.Direction*length
-   end
-  end
-  return nil
- end
- function grid:segmento(m,a,b)
-  local size=m:GetAttribute("Tipo")=="obj" and Vector3.new(tonumber(m:GetAttribute("W")) or 2.6,tonumber(m:GetAttribute("H")) or 3.8,tonumber(m:GetAttribute("D")) or 2.6) or Vector3.new(.6,.12,.6)
-  if math.max(size.X,size.Y,size.Z)>512 then return false end
-  local params=self:params()
-  local delta=b-a;local length=delta.Magnitude
-  if length<.001 then return true end
-  local unit=delta.Unit;local walked=0;local checks=0
-  while walked<length do
-   checks=checks+1
-   if checks>16 then return false end -- percurso extenso usa fallback, nao limita destino
-   local piece=math.min(512,length-walked)
-   local center=a+unit*walked+Vector3.new(0,(m:GetAttribute("Invertido")==true and -1 or 1)*size.Y/2,0)
-   local cf=CFrame.new(center)*CFrame.Angles(0,math.rad(tonumber(m:GetAttribute("RotacaoY")) or 0),0)
-   if workspace:Blockcast(cf,size,unit*piece,params) then return false end
-   walked=walked+piece
-  end
-  return true
- end
- return grid
-end
-
-
-local grid=novoGrid(function()
+-- Cursor livre: aceita pisos consultaveis mesmo sem CanCollide e Terrain.
+local grid={altura=2.5}
+function grid:params()
  local list={pastaVisual,pecasFolder}
- local catalogo=workspace:FindFirstChild("3DModelos");if catalogo then table.insert(list,catalogo) end
- local pistas=workspace:FindFirstChild("Pistas");if pistas then table.insert(list,pistas) end
+ for _,name in ipairs({"3DModelos","Pistas"}) do local f=workspace:FindFirstChild(name);if f then table.insert(list,f) end end
  for _,p in ipairs(Players:GetPlayers()) do if p.Character then table.insert(list,p.Character) end end
- return list
-end,true)
--- Criacao usa a superficie efetivamente apontada, preservando segundo andar.
+ local rp=RaycastParams.new();rp.FilterType=Enum.RaycastFilterType.Exclude;rp.FilterDescendantsInstances=list;rp.RespectCanCollide=false;rp.IgnoreWater=false
+ return rp
+end
+function grid:plano(cam,x,y,altura,depth)
+ local ray=cam:ViewportPointToRay(x,y)
+ if math.abs(ray.Direction.Y)>.0001 then
+  local t=(altura-ray.Origin.Y)/ray.Direction.Y
+  if t>0 and t<math.huge then return ray.Origin+ray.Direction*t end
+ end
+ return ray.Origin+ray.Direction*(depth or 24)
+end
+function grid:superficieCursor(cam,x,y,invertido)
+ local ray=cam:ViewportPointToRay(x,y);local rp=self:params()
+ local start=ray.Origin
+ for i=1,24 do
+  local hit=workspace:Raycast(start,ray.Direction*12000,rp)
+  if not hit then return nil end
+  if (invertido and hit.Normal.Y<-.01) or (not invertido and hit.Normal.Y>.01) then return hit.Position end
+  -- RaycastParams returns a copy of its filter; reassign explicitly.
+  local list=rp.FilterDescendantsInstances;table.insert(list,hit.Instance);rp.FilterDescendantsInstances=list
+  start=hit.Position+ray.Direction*.02
+ end
+ return nil
+end
 pontoSolta=function(x,y)
  local cam=workspace.CurrentCamera;if not cam then return nil end
- return grid:superficieCursor(cam,x,y)
+ return grid:superficieCursor(cam,x,y) or grid:plano(cam,x,y,0,24)
 end
 
 local function sobreInterface(x,y)
@@ -1305,7 +1159,13 @@ local function pintarAcoes()
 	elseif modo == "revelar" then
 		btnAcao.revelar.BackgroundColor3 = COR.ciano
 		btnAcao.revelar.TextColor3 = COR.fundo
+	elseif modo == "colisao" then
+		btnAcao.colisao.BackgroundColor3 = COR.ciano
+		btnAcao.colisao.TextColor3 = COR.fundo
 	end
+ local modelo=selecionada and selecionada:GetAttribute("Tipo")=="obj"
+ btnAcao.colisao.Visible=true
+ if modelo then btnAcao.colisao.Text=selecionada:GetAttribute("Colisao")==true and "Colisão ON" or "Colisão" end
 end
 
 -- token mais perto da camera (pra abrir as bolinhas na hora)
@@ -1364,33 +1224,20 @@ local function iniciarArrasto(m,x,y,pontoPego)
  local depth=(pontoPego or pe)-cam.CFrame.Position
  local anchor=grid:plano(cam,x,y,pe.Y+altura,depth.Magnitude)
  arrastando={m=m,invertido=m:GetAttribute("Invertido")==true,input=nil,alvo=pe,ultimo=0,px=x,py=y,alturaPega=altura,camada=pe.Y,depth=depth.Magnitude,offset=Vector3.new(pe.X-anchor.X,0,pe.Z-anchor.Z)}
- log("peguei token na grade; Alt permite apontar outro andar")
+ log("arrasto iniciado")
 end
 local function atualizarDestinoArrasto()
  local a=arrastando;local cam=workspace.CurrentCamera
  if not a or not cam or not a.m.Parent then return end
- local trocar=UIS:IsKeyDown(Enum.KeyCode.LeftAlt) or UIS:IsKeyDown(Enum.KeyCode.RightAlt)
  local invertido=a.m:GetAttribute("Invertido")==true
- local surface=grid:superficieCursor(cam,a.px,a.py,invertido)
  if a.invertido~=invertido then a.invertido=invertido;a.camada=peDaPeca(a.m).Y;a.alturaPega=0 end
- local point
- -- Mantem camada atual em casas: telhado sobre a camera nao toma o piso.
- -- Alt deixa selecionar explicitamente uma superficie em outro andar.
- if trocar and surface then
-  point=surface
- else
-  local plane=grid:plano(cam,a.px,a.py,a.camada+a.alturaPega,a.depth)
-  point=plane+a.offset
- end
- local ref=trocar and surface and surface.Y or a.camada
- if not trocar and surface then
-  local horizontal=Vector3.new(surface.X-point.X,0,surface.Z-point.Z).Magnitude
-  local delta=surface.Y-a.camada
-  if math.abs(delta)<=grid.altura and horizontal<=.75 then ref=surface.Y end
- end
- local dest=grid:destino(a.m,point,ref)
- if dest then a.alvo=dest;a.camada=dest.Y
- else a.alvo=Vector3.new(point.X,ref,point.Z) end
+ local surface=grid:superficieCursor(cam,a.px,a.py,invertido)
+ local plane=grid:plano(cam,a.px,a.py,a.camada+a.alturaPega,a.depth)
+ local point=plane+a.offset
+ if surface then
+  a.alvo=Vector3.new(surface.X+a.offset.X,surface.Y+.03*(invertido and -1 or 1),surface.Z+a.offset.Z)
+  a.camada=a.alvo.Y
+ else a.alvo=Vector3.new(point.X,a.camada,point.Z) end
 end
 local function moverArrasto(x,y)
  local a=arrastando;if not a or x~=x or y~=y then return end
@@ -1470,13 +1317,16 @@ UIS.InputBegan:Connect(function(input, processado)
    if _G.Nexora_VerPista then _G.Nexora_VerPista(m) else warn("[Nexora] Instale PistasGui.") end
    return
   end
-  if modo==nil then cliquePista={m=m,input=input,x=x,y=y} end
+  if modo==nil then
+   cliquePista={m=m,input=input,x=x,y=y,ponto=pontoPego,mexeu=false}
+   return -- nao selecionar, mover ou abrir ate diferenciar clique de arrasto
+  end
  end
 
 	-- sem modo: arrastar
 	if modo == nil then
 		if not m then selecionarToken(nil); return end
-		if not souDono(m) then
+		if not souDono(m,true) then
 			log("token de outro jogador")
 			return
 		end
@@ -1501,7 +1351,7 @@ UIS.InputBegan:Connect(function(input, processado)
 		return
 	end
 
-	if not souDono(m) then
+	if not souDono(m,modo=="colisao") then
 		log("esse token nao e seu")
 		return
 	end
@@ -1520,15 +1370,24 @@ UIS.InputBegan:Connect(function(input, processado)
 		pecaControl:FireServer("luz", m)
 		log("luz do token alternada")
 		setModo(nil)
-	elseif modo == "redim" then
+	elseif modo == "colisao" then
+  if m:GetAttribute("Tipo")=="obj" then pecaControl:FireServer("colisao",m);setModo(nil) end
+ elseif modo == "redim" then
 		selecionarToken(m)
 		log("token selecionado - arraste as alcas")
 	end
 end)
 
 UIS.InputChanged:Connect(function(input)
- if cliquePista and (input.UserInputType==Enum.UserInputType.MouseMovement or input==cliquePista.input) then
-  if math.abs(input.Position.X-cliquePista.x)+math.abs(input.Position.Y-cliquePista.y)>8 then cliquePista.mexeu=true end
+ local c=cliquePista
+ if c and ((c.input.UserInputType==Enum.UserInputType.MouseButton1 and input.UserInputType==Enum.UserInputType.MouseMovement) or input==c.input) then
+  local dx,dy=input.Position.X-c.x,input.Position.Y-c.y
+  local threshold=c.input.UserInputType==Enum.UserInputType.Touch and 16 or 10
+  if not c.mexeu and dx*dx+dy*dy>=threshold*threshold then
+   c.mexeu=true
+   iniciarArrasto(c.m,c.x,c.y,c.ponto)
+   if arrastando then arrastando.input=c.input;arrastando.mouse=c.input.UserInputType==Enum.UserInputType.MouseButton1 end
+  end
  end
 	if not arrastando then return end
  if input.UserInputType==Enum.UserInputType.Touch and arrastando.input~=input then return end
@@ -1548,7 +1407,7 @@ end)
 UIS.InputEnded:Connect(function(input)
 	local tipo = input.UserInputType
 	if tipo ~= Enum.UserInputType.MouseButton1 and tipo ~= Enum.UserInputType.Touch then return end
-	if arrastando and arrastando.input and arrastando.input ~= input then return end
+	if tipo==Enum.UserInputType.Touch and arrastando and arrastando.input and arrastando.input ~= input then return end
 	terminarArrasto(true)
 end)
 
@@ -1557,7 +1416,9 @@ UIS.InputEnded:Connect(function(input)
  local c=cliquePista
  if c and (input==c.input or (c.input.UserInputType==Enum.UserInputType.MouseButton1 and input.UserInputType==Enum.UserInputType.MouseButton1)) then
   cliquePista=nil
-  if not c.mexeu and c.m.Parent and _G.Nexora_VerPista then
+  local dx,dy=input.Position.X-c.x,input.Position.Y-c.y
+  local threshold=c.input.UserInputType==Enum.UserInputType.Touch and 16 or 10
+  if not c.mexeu and dx*dx+dy*dy<threshold*threshold and c.m.Parent and _G.Nexora_VerPista then
    task.defer(function() _G.Nexora_VerPista(c.m) end)
   end
  end
@@ -1667,7 +1528,7 @@ do
  local function modelo(pista)
   local box=modal(pista and "Adicionar pista 3D" or "Adicionar modelo",400,236)
   local campos={}
-  for i,item in ipairs({{"nome","Nome do modelo"},{"id","ID"}}) do
+  for i,item in ipairs({{"nome",pista and "Nome da pista" or "Nome do modelo"},{"id","ID"}}) do
    criar("TextLabel",{Position=UDim2.fromOffset(14,44+(i-1)*58),Size=UDim2.new(1,-28,0,18),Text=item[2],TextSize=12,TextColor3=COR.branco,Font=Enum.Font.GothamBold,BackgroundTransparency=1,TextXAlignment=Enum.TextXAlignment.Left,ZIndex=102},box)
    local t=criar("TextBox",{Name=item[1],Position=UDim2.fromOffset(14,64+(i-1)*58),Size=UDim2.new(1,-28,0,30),Text="",ClearTextOnFocus=false,TextSize=12,TextColor3=COR.branco,BackgroundColor3=COR.painel,BorderSizePixel=0,ZIndex=102},box);canto(6,t);campos[item[1]]=t
   end
@@ -1953,15 +1814,15 @@ local function desenhar(m, v)
 		end
 
 		local centro = Vector3.new(alvo.X, alvo.Y + (m:GetAttribute("Invertido")==true and -1 or 1)*h / 2, alvo.Z)
-  -- Setor frontal de 270 graus centrado no rumo (norte) do token.
-  -- Os 90 graus restantes, atras (sul), mostram as costas.
+  -- Setor frontal de 180 graus centrado no rumo (norte) do token.
+  -- Os 180 graus restantes, atras (sul), mostram as costas.
   local olhar=Vector3.new(cam.CFrame.Position.X-centro.X,0,cam.CFrame.Position.Z-centro.Z)
   if olhar.Magnitude<.001 then olhar=Vector3.new(0,0,-1) end
   local cf=CFrame.lookAt(centro,centro+olhar.Unit)
   local _,cameraYaw,_=cf:ToOrientation()
   local yaw=math.rad(tonumber(m:GetAttribute("RotacaoY")) or 0)
   local delta=(cameraYaw-yaw+math.pi)%(2*math.pi)-math.pi
-  local costasAtiva=math.abs(delta)>math.rad(135)+1e-6
+  local costasAtiva=math.abs(delta)>math.rad(90)+1e-6
   v.setorFrontal=not costasAtiva
   local aparencia=m:GetAttribute("Aparencia")==2 and "2" or "1"
   local frente=m:GetAttribute("frente"..aparencia) or m:GetAttribute("ImageId") or ""
@@ -1997,7 +1858,7 @@ local function desenhar(m, v)
   v.nomeLabel.Text=nome
  end
 
- -- Abertura da luz continua 180. No setor frontal de 270 ela mira a
+ -- Abertura da luz continua 180. No setor frontal de 180 ela mira a
  -- camera no plano horizontal; no setor sul volta ao rumo do token.
  local origem=Vector3.new(alvo.X,alvo.Y+(m:GetAttribute("Invertido")==true and -.5 or .5),alvo.Z)
  if v.luzPart then
@@ -2104,32 +1965,6 @@ end)
 pecasFolder.ChildAdded:Connect(function() atualizarContador() end)
 pecasFolder.ChildRemoved:Connect(function() atualizarContador() end)
 
--- Moderacao no canto inferior esquerdo, acima de Guide.
-local pedidoBox=criar("Frame",{Name="PedidoColocacao",AnchorPoint=Vector2.new(0,1),Position=UDim2.new(0,14,1,-62),Size=UDim2.fromOffset(320,126),BackgroundColor3=COR.painel,BorderSizePixel=0,Visible=false,ZIndex=90},gui);canto(10,pedidoBox)
-local pedidoTexto=criar("TextLabel",{Position=UDim2.fromOffset(10,6),Size=UDim2.new(1,-20,0,66),Text="",TextWrapped=true,TextSize=14,TextColor3=COR.branco,BackgroundTransparency=1,ZIndex=91},pedidoBox)
-local pedidoAtual=nil
-local function receberPedidos(data)
- pedidoAtual=type(data)=="table" and data[1] or nil
- pedidoBox.Visible=player:GetAttribute("NexoraPapel")=="Mestre" and pedidoAtual~=nil
- if pedidoAtual then pedidoTexto.Text=pedidoAtual.usuario.." quer colocar "..pedidoAtual.tipo.." "..pedidoAtual.nome..(#data>1 and ("\n+ "..(#data-1).." pedido(s) aguardando") or "") end
- local cam=workspace.CurrentCamera;local w=cam and cam.ViewportSize.X or 1280
- pedidoBox.Size=UDim2.fromOffset(math.min(320,w-28),126)
-end
-for i,label in ipairs({"Recusar","Aceitar"}) do
- local btn=criar("TextButton",{Name="Pedido_"..label,Text=label,Position=UDim2.new((i-1)*.5,10,1,-46),Size=UDim2.new(.5,-20,0,36),BackgroundColor3=COR.card,TextColor3=i==1 and COR.ruim or COR.ciano,TextSize=14,Font=Enum.Font.GothamBold,BorderSizePixel=0,ZIndex=91},pedidoBox);canto(6,btn)
- btn.Activated:Connect(function() if pedidoAtual and player:GetAttribute("NexoraPapel")=="Mestre" then pecaControl:FireServer("decidirColocacao",pedidoAtual.id,i==2) end end)
-end
-local pedidosEvent=remotes:WaitForChild("PedidosColocacao",10)
-if pedidosEvent then pedidosEvent.OnClientEvent:Connect(receberPedidos) end
-local function buscarPedidos()
- local r=remotes:FindFirstChild("PedidosColocacaoDados")
- if not r then return end
- local ok,data=pcall(function() return r:InvokeServer() end)
- if ok then receberPedidos(data) end
-end
-player:GetAttributeChangedSignal("NexoraPapel"):Connect(buscarPedidos)
-buscarPedidos()
-
 -- Guide: painel rolavel com atalhos, acessivel sem abrir o board.
 do
  local btn=criar("TextButton",{Name="Guide",Text="Guide",AnchorPoint=Vector2.new(0,1),Position=UDim2.new(0,14,1,-14),Size=UDim2.fromOffset(72,34),BackgroundColor3=COR.painel,TextColor3=COR.ciano,Font=Enum.Font.GothamBold,TextSize=13,BorderSizePixel=0,ZIndex=20},gui)
@@ -2148,7 +1983,7 @@ do
   local box=criar("Frame",{AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Size=UDim2.new(1,-24,1,-32),BackgroundColor3=COR.fundo,BorderSizePixel=0,ZIndex=111},guideOverlay)
   criar("UISizeConstraint",{MaxSize=Vector2.new(520,560)},box);canto(12,box)
   criar("UIStroke",{Color=COR.ciano,Thickness=1.5},box)
-  criar("TextLabel",{Position=UDim2.fromOffset(14,8),Size=UDim2.new(1,-60,0,48),Text="Nexora Tabletop\nGuide • Versao 3.1",TextXAlignment=Enum.TextXAlignment.Left,BackgroundTransparency=1,TextColor3=COR.ciano,TextSize=17,Font=Enum.Font.GothamBold,ZIndex=112},box)
+  criar("TextLabel",{Position=UDim2.fromOffset(14,8),Size=UDim2.new(1,-60,0,48),Text="Nexora Tabletop\nGuide • Versao 3.2.1",TextXAlignment=Enum.TextXAlignment.Left,BackgroundTransparency=1,TextColor3=COR.ciano,TextSize=17,Font=Enum.Font.GothamBold,ZIndex=112},box)
   local x=criar("TextButton",{Position=UDim2.new(1,-38,0,10),Size=UDim2.fromOffset(28,28),Text="X",BackgroundColor3=COR.card,TextColor3=COR.branco,ZIndex=112},box)
   x.Activated:Connect(function() guideOverlay:Destroy();guideOverlay=nil end)
   local sc=criar("ScrollingFrame",{Position=UDim2.fromOffset(14,65),Size=UDim2.new(1,-28,1,-79),BackgroundTransparency=1,BorderSizePixel=0,AutomaticCanvasSize=Enum.AutomaticSize.Y,CanvasSize=UDim2.fromOffset(0,0),ScrollBarThickness=4,ZIndex=112},box)
@@ -2157,13 +1992,14 @@ do
    {"Clique / toque + arrastar","Seleciona e move uma peca no piso. Clique fora para liberar a selecao."},
    {"1 / 2 — Aparencia","Com um token selecionado, 1 escolhe a primeira aparencia e 2 escolhe a segunda. No celular, botoes no topo."},
    {"T — Inverter","Com token selecionado, inverte, leva o apoio/colisao ao teto e permite arrastar no teto. T novamente retorna ao piso."},
+   {"Colisão — Modelos","Ative Colisão e clique num modelo para ligar/desligar seu bloqueio fisico. Tokens param na geometria ativada."},
    {"R — Model 3D","Gira apenas um Model 3D selecionado em 90 graus; nao troca aparencias de imagem."},
    {"Z — Inverter","Gira o rumo 180 graus. No token de imagem, troca frente/costas da aparencia atual."},
-   {"F — Iluminacao","Com a peca selecionada, liga/desliga a luz frontal de 180 graus. Em imagens, a luz segue a camera dentro do setor frontal de 270; atras volta ao rumo."},
+   {"F — Iluminacao","Com a peca selecionada, liga/desliga a luz frontal de 180 graus. Em imagens, a luz segue a camera dentro do setor frontal de 180; atras volta ao rumo."},
    {"ALT + arrastar","Aponta uma superficie visivel para trocar de andar. Sem ALT, preserva o andar e acompanha degraus."},
-   {"Camera — Frente e costas","A imagem continua em pe e acompanha a camera. Setor frontal de 270 graus mostra Frente 1/2; os 90 graus atras mostram Costas. 1/2 preservam o lado; Z inverte o rumo."},
+   {"Camera — Frente e costas","A imagem continua em pe e acompanha a camera. Setor frontal de 180 graus mostra Frente 1/2; os 180 graus atras mostram Costas. 1/2 preservam o lado; Z inverte o rumo."},
    {"Ctrl","Nao possui mais a funcao antiga de flip/troca por imagem avulsa."},
-   {"Adicionar / arrastar card","Cadastre nome e faces. Ao arrastar token/Model ao mapa, Players aguardam Aceitar/Recusar do Mestre. O pedido aparece acima de Guide."},
+   {"Adicionar / arrastar card","Cadastre nome e faces. Arraste o card ao mapa para colocar diretamente, sem pedidos ao Mestre. Aceita Terrain, andares e pisos sem colisao."},
    {"Limpar","Exclusivo do Mestre: confirma antes de apagar todos os tokens e Models colocados no mapa. Preserva o catalogo."},
    {"Cam","Mestre: Players OFF/ON, Camera Livre e Seguir Camera. Player: clique liga/desliga Camera Livre somente se autorizado."},
    {"Tres pontinhos","No card: organizar ou apagar do board. Na pasta: renomear ou apagar a pasta. Apagar pasta preserva os tokens."},

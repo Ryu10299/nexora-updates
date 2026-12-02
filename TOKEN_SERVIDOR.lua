@@ -108,12 +108,13 @@ local function liberar(p)
  selecionados[p] = nil
  movimentacoes[p]=nil
 end
-local function podeMexer(p, m)
+local function podeMexer(p, m, movimento)
  if not p:GetAttribute("NexoraPapel") then return false end
  local ocupante = m:GetAttribute("SelecionadorId")
  if ocupante and ocupante ~= p.UserId then return false end
 	if m:GetAttribute("Pista") == true then return ehMestre(p) end
 	if ehMestre(p) then return true end
+ if movimento and m:GetAttribute("MovimentoLivre")==true then return true end
 	local d = tonumber(m:GetAttribute("Dono"))
 	if d == nil or d == 0 then return true end   -- token antigo, sem dono
 	return d == p.UserId
@@ -122,8 +123,8 @@ end
 selecionar.OnServerInvoke = function(p, m)
  if m == nil then liberar(p); return true end
  if typeof(m) ~= "Instance" or not m:IsA("Model") or m.Parent ~= pecasFolder then return false end
- if not podeMexer(p, m) then return false end
- if not ehMestre(p) and not m:GetAttribute("Revelado") and m:GetAttribute("Dono")~=p.UserId then return false end
+ if not podeMexer(p, m, true) then return false end
+ if not ehMestre(p) and not m:GetAttribute("Revelado") and m:GetAttribute("MovimentoLivre")~=true and m:GetAttribute("Dono")~=p.UserId then return false end
  liberar(p)
  selecionados[p] = m
  m:SetAttribute("SelecionadorId", p.UserId); m:SetAttribute("SelecionadorNome", p.Name)
@@ -137,9 +138,9 @@ local function normalizar(id)
 	local s = tostring(id):gsub("^%s+", ""):gsub("%s+$", "")
 	-- aceita: 123456789, rbxassetid://123456789, link colado do site,
 	-- "rbxassetid://123?x=1" e texto com espacos
-	local num = string.match(s, "(%d%d%d%d%d+)")
+	local num = string.match(s, "(%d+)")
 	if not num then return nil end
-	if #num < 5 or #num > 18 then return nil end
+	if #num < 1 or #num > 20 then return nil end
 	return "rbxassetid://" .. num
 end
 
@@ -182,7 +183,7 @@ local function pastaPistas() return pastaEm(workspace,"Pistas") end
 local function limparModelo(m)
  for _, v in ipairs(m:GetDescendants()) do
   if v:IsA("LuaSourceContainer") then v:Destroy()
-  elseif v:IsA("BasePart") then v.Anchored = true end
+  elseif v:IsA("BasePart") then v.Anchored=true;v.CanCollide=false;v.CanTouch=false;v.CanQuery=false end
  end
 end
 local function limparPista(m)
@@ -191,6 +192,25 @@ local function limparPista(m)
   if o:IsA("BasePart") then o.CanCollide=false;o.CanTouch=false;o.CanQuery=false
   elseif o:IsA("Sound") or o:IsA("ClickDetector") or o:IsA("ProximityPrompt") then o:Destroy() end
  end
+end
+local function carregarAsset(id)
+ local ok,m=pcall(function() return game:GetService("AssetService"):LoadAssetAsync(id) end)
+ if ok and m then return true,m end
+ return pcall(function() return game:GetService("InsertService"):LoadAsset(id) end)
+end
+local function resolverImagem(id)
+ local num=tonumber(tostring(id or ""):match("(%d+)"));if not num then return id end
+ local ok,info=pcall(function() return game:GetService("MarketplaceService"):GetProductInfo(num) end)
+ if ok and info and info.AssetTypeId==Enum.AssetType.Decal.Value then
+  local loaded,pack=carregarAsset(num)
+  if loaded and pack then
+   local decal=pack:FindFirstChildWhichIsA("Decal",true)
+   local tex=decal and decal.Texture
+   pack:Destroy()
+   if tex and tex~="" then return tex end
+  end
+ end
+ return id
 end
 local function importar(p, id)
  local num = tonumber(tostring(id):match("(%d+)"))
@@ -203,7 +223,7 @@ local function importar(p, id)
  local pasta = pastaObjetos()
  local nome = "ID_" .. tostring(num)
  if pasta:FindFirstChild(nome) then return true end
- local certo, pacote = pcall(function() return game:GetService("InsertService"):LoadAsset(num) end)
+ local certo, pacote = carregarAsset(num)
  if not certo then pecaAviso:FireClient(p, {erro="Model nao autorizado para importacao nesta experiencia."}); return false end
  pacote.Name = nome
  limparModelo(pacote)
@@ -244,6 +264,7 @@ local function parte(nome, tamanho)
 	return p
 end
 
+local sincronizarColisao=function() end
 local function aplicar(m)
 	local corpo = m:FindFirstChild("Corpo")
 	local base = m:FindFirstChild("Base")
@@ -261,7 +282,7 @@ local function aplicar(m)
  base.CFrame = CFrame.new(fx, fy + (m:GetAttribute("Invertido")==true and -BASE_ALT/2 or BASE_ALT/2), fz)*CFrame.Angles(0,0,math.pi/2+(m:GetAttribute("Invertido")==true and math.pi or 0))
  corpo.CanCollide=false
 	-- o pe SEMPRE colide (mesmo escondido): e ele que segura o token de pe
-	base.CanCollide = COLIDE
+	base.CanCollide = COLIDE and m:GetAttribute("Tipo")~="obj"
 	base.CanQuery = false
 	base.CanTouch = false
 	base.Transparency = 1
@@ -271,6 +292,7 @@ local function aplicar(m)
  -- Inversao usa apoio no teto: disco colidente acima da imagem.
  -- Corpo e imagem descem a partir da face inferior do teto.
  base:SetAttribute("Invertido",m:GetAttribute("Invertido")==true)
+ sincronizarColisao(m)
 end
 
 local function contarDo(p)
@@ -324,7 +346,8 @@ end
 local function criarPeca(p, tipo, valor, pos, w, h)
 	if #pecasFolder:GetChildren() >= LIMITE_TOTAL then return nil end
 	if contarDo(p) >= LIMITE_JOGADOR then return nil end
-	local m = montar(tipo, valor, pos, w, h, false, false, p.UserId)
+	local m = montar(tipo, valor, pos, w, h, ehMestre(p), false, p.UserId)
+ m:SetAttribute("MovimentoLivre",ehMestre(p))
 	mudou = true
 	return m
 end
@@ -383,6 +406,7 @@ local function serializarPecas()
      aparencia=m:GetAttribute("Aparencia") or 1,invertido=m:GetAttribute("Invertido")==true,
      rotacaoInicial=m:GetAttribute("RotacaoInicial") or m:GetAttribute("RotacaoY") or 0,
      rotacao=tonumber(m:GetAttribute("RotacaoY")) or 0,
+     livre=m:GetAttribute("MovimentoLivre")==true,colisao=m:GetAttribute("Colisao")==true,
      pista=m:GetAttribute("Pista")==true,pistaId=m:GetAttribute("PistaId"),
 					r = m:GetAttribute("Revelado") == true,
 					l = m:GetAttribute("Luz") == true,
@@ -408,6 +432,10 @@ local function salvar(agora)
    local id=tonumber(m:GetAttribute("AssetId"));if id then table.insert(catalogo,{nome=m.Name,id=id}) end
   end
   store:SetAsync("catalogoPistas",catalogo)
+  local modelos={};for _,m in ipairs(pastaObjetos():GetChildren()) do
+   local id=tonumber(m:GetAttribute("AssetId"));if id then table.insert(modelos,{nome=m.Name,id=id}) end
+  end
+  store:SetAsync("catalogoModelos",modelos)
 	end)
 	pcall(function()
 		store:SetAsync("boards", boards)
@@ -424,12 +452,22 @@ local function carregar()
 	end
 
 	-- Restaura as fontes antes das pecas para os clientes nao perderem a geometria.
+ local okmods,mods=pcall(function() return store:GetAsync("catalogoModelos") end)
+ if okmods and type(mods)=="table" then
+  for i,v in ipairs(mods) do
+   if i>300 then break end
+   if type(v)=="table" and type(v.nome)=="string" and tonumber(v.id) and not pastaObjetos():FindFirstChild(v.nome) then
+    local loaded,model=carregarAsset(tonumber(v.id))
+    if loaded and model then limparModelo(model);model.Name=v.nome;model:SetAttribute("AssetId",tonumber(v.id));model.Parent=pastaObjetos() end
+   end
+  end
+ end
  local okcat,cat=pcall(function() return store:GetAsync("catalogoPistas") end)
  if okcat and type(cat)=="table" then
   for i,v in ipairs(cat) do
    if i>300 then break end
    if type(v)=="table" and type(v.nome)=="string" and #v.nome<=48 and tonumber(v.id) and not pastaPistas():FindFirstChild(v.nome) then
-    local ok,model=pcall(function() return game:GetService("InsertService"):LoadAsset(tonumber(v.id)) end)
+    local ok,model=carregarAsset(tonumber(v.id))
     if ok and model then
      limparPista(model)
      model.Name=v.nome;model:SetAttribute("AssetId",tonumber(v.id));model:SetAttribute("Pista",true);model.Parent=pastaPistas()
@@ -445,6 +483,7 @@ local function carregar()
 			local w = tonumber(it.w) or PECA_W
 			local h = tonumber(it.h) or PECA_H
 			local m=montar(tipo, it.v or "", pos, w, h, it.r == true, it.l == true, tonumber(it.d) or 0)
+   m:SetAttribute("MovimentoLivre",it.livre==true);m:SetAttribute("Colisao",it.colisao==true)
    if it.profundidade then m:SetAttribute("D",tonumber(it.profundidade)) end
    m:SetAttribute("Invertido",it.invertido==true)
    if it.invertido==true then local base=m:FindFirstChild("Base");base.CFrame=CFrame.new(pos.X,pos.Y-BASE_ALT/2,pos.Z)*CFrame.Angles(0,0,math.pi/2) end
@@ -470,7 +509,12 @@ local function carregar()
 		end
 	end
 
-	local ok2, bd = pcall(function() return store:GetAsync("boards") end)
+	for _,m in ipairs(pecasFolder:GetChildren()) do
+  if m:GetAttribute("Pista")~=true and papeis[tostring(m:GetAttribute("Dono"))]=="Mestre" then
+   m:SetAttribute("MovimentoLivre",true);m:SetAttribute("Revelado",true)
+  end
+ end
+ local ok2, bd = pcall(function() return store:GetAsync("boards") end)
 	if ok2 and type(bd) == "table" then
 		for k, v in pairs(bd) do
 			if type(v) == "table" and type(k) == "string" then
@@ -517,174 +561,90 @@ local function avisar(p)
 	end
 end
 
--- Grade de superficies: valida destino em sua propria altura/andar.
-local function novoGrid(excluir,cliente)
- local grid={celulas={},contador=0,excluir=excluir,passo=0.5,altura=2.5,margem=0.03}
- local rp=RaycastParams.new();rp.FilterType=Enum.RaycastFilterType.Exclude
- rp.RespectCanCollide=true;rp.IgnoreWater=true
- local op=OverlapParams.new();op.FilterType=Enum.RaycastFilterType.Exclude;op.RespectCanCollide=true
- local probe=Instance.new("Part")
- probe.Name=cliente and "NexoraGridProbeLocal" or "NexoraGridProbeServer";probe.Anchored=true;probe.CanCollide=false
- probe.CanTouch=false;probe.CanQuery=false;probe.Transparency=1
- probe.Parent=workspace
- grid.probe=probe
- function grid:params()
-  local list=self.excluir();table.insert(list,self.probe)
-  rp.FilterDescendantsInstances=list;op.FilterDescendantsInstances=list
-  return rp,op
+-- Colisoes opt-in: somente os modelos ativados bloqueiam o arrasto.
+local colisoes=pastaEm(workspace,"NexoraColisoes")
+local cacheColisao={}
+sincronizarColisao=function(m)
+ local v=cacheColisao[m]
+ if m:GetAttribute("Colisao")~=true or m:GetAttribute("Tipo")~="obj" then
+  if v then v.clone:Destroy();cacheColisao[m]=nil end
+  return
  end
- function grid:chave(p)
-  return math.floor(p.X/self.passo)..":"..math.floor(p.Z/self.passo)..":"..math.floor(p.Y/0.5)
- end
- function grid:anotar(p,valido)
-  self.contador=self.contador+1
-  -- Limita memoria; reconsulta os pontos em cada uso para mapas dinamicos.
-  if self.contador>2048 then self.celulas={};self.contador=0 end
-  self.celulas[self:chave(p)]={p=p,valido=valido,t=os.clock()}
- end
- function grid:piso(x,z,y)
-  local params,over=self:params()
-  local footprint=Vector3.new(.6,.12,.6)
-  -- Nunca inicia a busca dentro do degrau: levanta o volume ate estar livre.
-  -- O cast descendente do pe encontra o TOPO, nao o piso sob a escada.
-  for i=0,20 do
-   local lifted=y+.08+i*(self.altura/20)
-   self.probe.Shape=Enum.PartType.Cylinder
-   self.probe.Size=Vector3.new(.12,.6,.6)
-   self.probe.CFrame=CFrame.new(x,lifted+.06,z)*CFrame.Angles(0,0,math.pi/2)
-   local occupied=false
-   for _,part in ipairs(workspace:GetPartsInPart(self.probe,over)) do
-    if part.CanCollide then occupied=true;break end
-   end
-   if not occupied then
-    local hit=workspace:Blockcast(CFrame.new(x,lifted+.06,z),footprint,Vector3.new(0,-(lifted-y+self.altura+.25),0),params)
-    if hit and hit.Normal.Y>=.55 and hit.Instance:GetAttribute("NexoraPiso")~=false then
-     local supportY=lifted-hit.Distance
-     return Vector3.new(x,supportY,z)
-    end
-    -- Cast iniciado fora do volume tambem funciona em lajes finas.
-    -- Se nao houver apoio, nao troca silenciosamente para outro andar.
-    if i==20 then return nil end
-   end
+ if not v then
+  local lib=m:GetAttribute("Pista")==true and pastaPistas() or pastaObjetos()
+  local source=lib:FindFirstChild(tostring(m:GetAttribute("TokenName") or ""))
+  if not source then return end
+  local clone=source:Clone()
+  if clone:IsA("BasePart") then local wrap=Instance.new("Model");clone.Parent=wrap;wrap.PrimaryPart=clone;clone=wrap end
+  for _,o in ipairs(clone:GetDescendants()) do
+   if o:IsA("BasePart") then
+    o.Anchored=true;o.Transparency=1;o.CanCollide=true;o.CanTouch=false;o.CanQuery=true
+   elseif o:IsA("LuaSourceContainer") or o:IsA("Decal") or o:IsA("Texture") or o:IsA("LayerCollector") or o:IsA("ParticleEmitter") or o:IsA("Trail") or o:IsA("Beam") or o:IsA("Light") or o:IsA("Sound") or o:IsA("ClickDetector") or o:IsA("ProximityPrompt") then o:Destroy() end
   end
-  return nil
+  local ok,cf,size=pcall(function() return clone:GetBoundingBox() end)
+  if not ok or size.X<=0 then clone:Destroy();return end
+  v={clone=clone,size=size,scale=clone:GetScale(),offset=cf:ToObjectSpace(clone:GetPivot()),rot=cf.Rotation}
+  clone.Name="Colisao_"..m.Name;clone.Parent=colisoes;cacheColisao[m]=v
  end
- -- Busca a face INFERIOR: apoio no teto, nunca a face de cima da laje.
- function grid:teto(x,z,y,alcance)
-  local params=self:params()
-  local start=Vector3.new(x,y-(alcance and .12 or self.altura+.08),z)
-  local distance=alcance or (self.altura*2+.5)
-  local hit=workspace:Raycast(start,Vector3.new(0,distance+.12,0),params)
-  if hit and hit.Normal.Y<=-.55 and hit.Instance:GetAttribute("NexoraPiso")~=false then return hit.Position end
-  return nil
- end
- function grid:livre(m,pe,w,h,d)
-  if cliente then return true end
-  local _,overlap=self:params()
-  local obj=m:GetAttribute("Tipo")=="obj"
-  w=w or tonumber(m:GetAttribute("W")) or 2.6
-  h=h or tonumber(m:GetAttribute("H")) or 3.8
-  d=d or tonumber(m:GetAttribute("D")) or w
-  local sinal=m:GetAttribute("Invertido")==true and -1 or 1
-  local center=pe+Vector3.new(0,sinal*(obj and h/2 or 0.06),0)
-  self.probe.Shape=obj and Enum.PartType.Block or Enum.PartType.Cylinder
-  self.probe.Size=obj and Vector3.new(w,math.max(.1,h),d) or Vector3.new(.12,.6,.6)
-  self.probe.CFrame=CFrame.new(center)*(obj and CFrame.Angles(0,math.rad(tonumber(m:GetAttribute("RotacaoY")) or 0),0) or CFrame.Angles(0,0,math.pi/2))
-  for _,part in ipairs(workspace:GetPartsInPart(self.probe,overlap)) do
-   if part.CanCollide then return false end
-  end
-  -- Terrain nao e retornado por GetPartsInPart. Volume de teste em seis direcoes.
-  local params=self:params()
-  local size=obj and Vector3.new(w,math.max(.1,h),d) or Vector3.new(.6,.12,.6)
-  for _,v in ipairs({Vector3.new(size.X/2,0,0),Vector3.new(-size.X/2,0,0),Vector3.new(0,size.Y/2,0),Vector3.new(0,-size.Y/2,0),Vector3.new(0,0,size.Z/2),Vector3.new(0,0,-size.Z/2)}) do
-   local hit=workspace:Raycast(center,v,params)
-   if hit and hit.Instance==workspace.Terrain then return false end
-  end
-  return true
- end
- function grid:destino(m,p,camada,w,h,d)
-  local invertido=m:GetAttribute("Invertido")==true
-  local floor
-  if invertido then floor=self:teto(p.X,p.Z,camada or p.Y) else floor=self:piso(p.X,p.Z,camada or p.Y) end
-  if not floor then self:anotar(p,false);return nil end
-  -- Um unico cast do volume inteiro apoia todas as bordas do disco,
-  -- inclusive entre dois degraus. Nao media os raios de pisos diferentes.
-  local dest=Vector3.new(p.X,floor.Y+(invertido and -self.margem or self.margem),p.Z)
-  local valid=self:livre(m,dest,w,h,d)
-  self:anotar(dest,valid)
-  if valid then return dest end
-  return nil
- end
- function grid:plano(cam,x,y,altura,depthRef)
-  local ray=cam:ViewportPointToRay(x,y)
-  local den=ray.Direction.Y
-  local depth=depthRef or math.max(2,math.abs(cam.CFrame.Position.Y-altura)*2)
-  local finite=ray.Origin+ray.Direction*depth
-  if math.abs(den)>.08 then
-   local t=(altura-ray.Origin.Y)/den
-   if t>0 and t<math.huge then
-    local ground=ray.Origin+ray.Direction*t
-    local blend=math.clamp((math.abs(den)-.08)/.17,0,1)
-    return finite*(1-blend)+ground*blend
-   end
-  end
-  -- Horizonte usa profundidade do token, sem teto fixo de 200 studs.
-  return finite
- end
- function grid:superficieCursor(cam,x,y,invertido)
-  local ray=cam:ViewportPointToRay(x,y)
-  local params=self:params()
-  local now=os.clock()
-  if not self.mapReach or now-(self.boundsTime or 0)>.5 then
-   local extent=1024
-   for _,part in ipairs(workspace:GetDescendants()) do
-    if part:IsA("BasePart") then extent=math.max(extent,part.Position.Magnitude+part.Size.Magnitude) end
-   end
-   self.mapReach=extent;self.boundsTime=now
-  end
-  local reach=cam.CFrame.Position.Magnitude+self.mapReach+1024
-  local travelled=0;local start=ray.Origin
-  -- Extensao dinamica ao tamanho do mapa; trechos <=12000 por limite da API.
-  while travelled<reach do
-   local length=math.min(12000,reach-travelled)
-   local hit=workspace:Raycast(start,ray.Direction*length,params)
-   if hit then
-    travelled=travelled+(hit.Position-start).Magnitude+.03
-    if (invertido and hit.Normal.Y<=-.55 or not invertido and hit.Normal.Y>=.55) and hit.Instance:GetAttribute("NexoraPiso")~=false then return hit.Position end
-    start=hit.Position+ray.Direction*.03
-   else
-    travelled=travelled+length;start=start+ray.Direction*length
-   end
-  end
-  return nil
- end
- function grid:segmento(m,a,b)
-  local size=m:GetAttribute("Tipo")=="obj" and Vector3.new(tonumber(m:GetAttribute("W")) or 2.6,tonumber(m:GetAttribute("H")) or 3.8,tonumber(m:GetAttribute("D")) or 2.6) or Vector3.new(.6,.12,.6)
-  if math.max(size.X,size.Y,size.Z)>512 then return false end
-  local params=self:params()
-  local delta=b-a;local length=delta.Magnitude
-  if length<.001 then return true end
-  local unit=delta.Unit;local walked=0;local checks=0
-  while walked<length do
-   checks=checks+1
-   if checks>16 then return false end -- percurso extenso usa fallback, nao limita destino
-   local piece=math.min(512,length-walked)
-   local center=a+unit*walked+Vector3.new(0,(m:GetAttribute("Invertido")==true and -1 or 1)*size.Y/2,0)
-   local cf=CFrame.new(center)*CFrame.Angles(0,math.rad(tonumber(m:GetAttribute("RotacaoY")) or 0),0)
-   if workspace:Blockcast(cf,size,unit*piece,params) then return false end
-   walked=walked+piece
-  end
-  return true
- end
- return grid
+ local base=m:FindFirstChild("Base");if not base then return end
+ local factor=(tonumber(m:GetAttribute("W")) or v.size.X)/v.size.X
+ v.clone:ScaleTo(v.scale*factor)
+ local pe=base.Position+Vector3.new(0,m:GetAttribute("Invertido")==true and BASE_ALT/2 or -BASE_ALT/2,0)
+ local box=CFrame.new(pe+Vector3.new(0,v.size.Y*factor/2,0))*CFrame.Angles(0,math.rad(tonumber(m:GetAttribute("RotacaoY")) or 0),0)*v.rot
+ v.clone:PivotTo(box*CFrame.new(v.offset.Position*factor)*v.offset.Rotation)
 end
-
-
-local grid=novoGrid(function()
- local list={pecasFolder,pastaObjetos(),pastaPistas()}
+pecasFolder.ChildRemoved:Connect(function(m)
+ local v=cacheColisao[m];if v then v.clone:Destroy();cacheColisao[m]=nil end
+end)
+local grid={}
+function grid:params(m)
+ local list={}
+ for owner,v in pairs(cacheColisao) do if owner~=m and owner.Parent then table.insert(list,v.clone) end end
+ local rp=RaycastParams.new();rp.FilterType=Enum.RaycastFilterType.Include;rp.FilterDescendantsInstances=list;rp.RespectCanCollide=true
+ local op=OverlapParams.new();op.FilterType=Enum.RaycastFilterType.Include;op.FilterDescendantsInstances=list;op.RespectCanCollide=true
+ return rp,op,#list
+end
+function grid:volume(m,p,w,h,d)
+ local obj=m:GetAttribute("Tipo")=="obj"
+ local size=obj and Vector3.new(w or tonumber(m:GetAttribute("W")) or 2.6,h or tonumber(m:GetAttribute("H")) or 3.8,d or tonumber(m:GetAttribute("D")) or 2.6) or Vector3.new(.6,tonumber(m:GetAttribute("H")) or 3.8,.3)
+ local center=p+Vector3.new(0,(m:GetAttribute("Invertido")==true and -1 or 1)*(size.Y/2+.035),0)
+ return CFrame.new(center)*CFrame.Angles(0,math.rad(tonumber(m:GetAttribute("RotacaoY")) or 0),0),size
+end
+function grid:livre(m,p,w,h,d)
+ local _,op,n=self:params(m);if n==0 then return true end
+ local cf,size=self:volume(m,p,w,h,d)
+ return #workspace:GetPartBoundsInBox(cf,size,op)==0
+end
+function grid:superficie(x,z,y,up)
+ local rp=RaycastParams.new();rp.FilterType=Enum.RaycastFilterType.Exclude
+ local list={pecasFolder,pastaObjetos(),pastaPistas(),colisoes}
  for _,p in ipairs(Players:GetPlayers()) do if p.Character then table.insert(list,p.Character) end end
- return list
-end,false)
+ rp.FilterDescendantsInstances=list;rp.RespectCanCollide=false;rp.IgnoreWater=false
+ local hit=workspace:Raycast(Vector3.new(x,y+(up and .1 or -.1),z),Vector3.new(0,up and 12000 or -12000,0),rp)
+ if hit then return hit.Position end
+ return nil
+end
+function grid:teto(x,z,y) return self:superficie(x,z,y,true) end
+function grid:destino(m,p) return posicaoOk(p) end
+function grid:segmento(m,a,b)
+ local rp,_,n=self:params(m);if n==0 then return true end
+ local delta=b-a;if delta.Magnitude<.001 then return self:livre(m,b) end
+ local walked=0
+ while walked<delta.Magnitude do
+  local distance=math.min(512,delta.Magnitude-walked)
+  local cf,size=self:volume(m,a+delta.Unit*walked)
+  local hit=workspace:Blockcast(cf,size,delta.Unit*distance,rp)
+  if hit then return false end
+  walked=walked+distance
+ end
+ return self:livre(m,b)
+end
+function grid:avancar(m,a,b)
+ if self:segmento(m,a,b) then return b end
+ local low,high=0,1
+ for i=1,12 do local mid=(low+high)/2;if self:segmento(m,a,a+(b-a)*mid) then low=mid else high=mid end end
+ return a+(b-a)*math.max(0,low-.002)
+end
 local function cabe(m,w,h)
  local base=m:FindFirstChild("Base");if not base then return false end
  local pe=base.Position+Vector3.new(0,m:GetAttribute("Invertido")==true and BASE_ALT/2 or -BASE_ALT/2,0)
@@ -696,10 +656,7 @@ local function spawnSeguro(p,tipo,valor,pos,w,h,profundidade)
  local m=criarPeca(p,tipo,valor,pos,w,h)
  if not m then return nil end
  if profundidade then m:SetAttribute("D",profundidade) end
- local dest=grid:destino(m,pos,pos.Y)
- if not dest then
-  m:Destroy();pecaAviso:FireClient(p,{erro="Sem piso ou espaco valido na grade neste ponto."});return nil
- end
+ local dest=pos
  local base=m:FindFirstChild("Base")
  base.CFrame=CFrame.new(dest.X,dest.Y+BASE_ALT/2,dest.Z)*CFrame.Angles(0,0,math.pi/2)
  aplicar(m);return m
@@ -755,27 +712,7 @@ local function colocar(p,acao,a,b,c)
 
 end
 local function solicitar(p,acao,a,pos,yaw)
- if not posicaoOk(pos) then return end
- if ehMestre(p) then colocar(p,acao,a,pos,yaw);return end
- local nome
- if acao=="spawn" then local t=encontrarToken(p,a);if not t then return end;nome=t.nome
- else
-  if type(a)~="string" then return end
-  local original=pastaObjetos():FindFirstChild(a);if not original then return end;nome=a
- end
- snapshotPedidos()
- local total,meus=0,0
- for _,r in pairs(pedidos) do total=total+1;if r.p==p then meus=meus+1 end end
- if total>=100 or meus>=5 then pecaAviso:FireClient(p,{erro="Aguarde a decisao dos pedidos anteriores."});return end
- local id=HttpService:GenerateGUID(false)
- ordemPedidos=ordemPedidos+1
- pedidos[id]={ordem=ordemPedidos,p=p,acao=acao,a=a,pos=pos,yaw=yaw,nome=nome,instante=os.clock()}
- pecaAviso:FireClient(p,{aviso="Pedido enviado ao Mestre: "..nome})
- atualizarPedidos()
- task.delay(120,function()
-  local r=pedidos[id]
-  if r then pedidos[id]=nil;if p.Parent then pecaAviso:FireClient(p,{aviso="Pedido expirou: "..nome}) end;atualizarPedidos() end
- end)
+ if posicaoOk(pos) then colocar(p,acao,a,pos,yaw) end
 end
 Players.PlayerRemoving:Connect(function(p)
  for id,r in pairs(pedidos) do if r.p==p then pedidos[id]=nil end end
@@ -817,13 +754,13 @@ pecaControl.OnServerEvent:Connect(function(p, acao, a, b, c)
   local pasta=pastaObjetos()
   if pasta:FindFirstChild(nome) then erro("Ja existe um modelo com esse nome.");return end
   local ok,info=pcall(function() return game:GetService("MarketplaceService"):GetProductInfo(num) end)
-  if not ok or info.AssetTypeId~=Enum.AssetType.Model.Value then erro("O ID precisa ser de um Model Roblox.");return end
-  local certo,pacote=pcall(function() return game:GetService("InsertService"):LoadAsset(num) end)
-  if not certo or not pacote then erro("Modelo nao autorizado para importacao nesta experiencia.");return end
+  if ok and info and info.AssetTypeId~=Enum.AssetType.Model.Value then erro("Use o ID de um modelo 3D da Creator Store.");return end
+  local certo,pacote=carregarAsset(num)
+  if not certo or not pacote then erro("Ative Allow Loading Third Party Assets nas configuracoes da experiencia para modelos publicos gratuitos; assets privados exigem permissao.");return end
   limparModelo(pacote)
   if not pacote:FindFirstChildWhichIsA("BasePart",true) then pacote:Destroy();erro("Modelo sem partes 3D.");return end
   if pasta:FindFirstChild(nome) then pacote:Destroy();erro("Nome ja utilizado.");return end
-  pacote.Name=nome;pacote:SetAttribute("AssetId",num);pacote.Parent=pasta
+  pacote.Name=nome;pacote:SetAttribute("AssetId",num);pacote.Parent=pasta;mudou=true
   local d=dadosDe(p);d.modeloOk=nome;pecaAviso:FireClient(p,d)
   for _,pl in ipairs(Players:GetPlayers()) do if pl~=p then avisar(pl) end end
   return
@@ -831,6 +768,7 @@ pecaControl.OnServerEvent:Connect(function(p, acao, a, b, c)
  if acao=="addToken" then
   local t,erro=validarToken(a)
   if not t then pecaAviso:FireClient(p,{erro=erro,cadastroErro=true});return end
+  for _,k in ipairs({"frente1","costas1","frente2","costas2"}) do if t[k] then t[k]=resolverImagem(t[k]) end end
   local bd=boardDe(p)
   if #bd.tokens>=400 then pecaAviso:FireClient(p,{erro="Limite de 400 tokens no board.",cadastroErro=true});return end
   t.id="TOK_"..HttpService:GenerateGUID(false)
@@ -846,14 +784,6 @@ pecaControl.OnServerEvent:Connect(function(p, acao, a, b, c)
   bd.mapa[t.id]=nil;mudou=true;avisar(p);return
  end
  if acao=="spawn" or acao=="spawnToken" then solicitar(p,acao,a,b,c);return end
- if acao=="decidirColocacao" then
-  if not ehMestre(p) or type(a)~="string" or type(b)~="boolean" then return end
-  snapshotPedidos();local r=pedidos[a];if not r then atualizarPedidos();return end
-  pedidos[a]=nil;atualizarPedidos()
-  if b then colocar(r.p,r.acao,r.a,r.pos,r.yaw)
-  elseif r.p.Parent then pecaAviso:FireClient(r.p,{aviso="O Mestre recusou: "..r.nome}) end
-  return
- end
  if acao=="limparMapa" then
   if not ehMestre(p) or a~=true then return end
   for pl in pairs(selecionados) do liberar(pl) end
@@ -875,13 +805,12 @@ pecaControl.OnServerEvent:Connect(function(p, acao, a, b, c)
    local anchor=base.Position+Vector3.new(0,anterior and BASE_ALT/2 or -BASE_ALT/2,0)
    local surface
    if anterior then
-    local params=grid:params();local hit=workspace:Raycast(anchor-Vector3.new(0,.1,0),Vector3.new(0,-150,0),params)
-    if hit and hit.Normal.Y>=.55 and hit.Instance:GetAttribute("NexoraPiso")~=false then surface=hit.Position end
+    surface=grid:superficie(anchor.X,anchor.Z,anchor.Y,false)
    else surface=grid:teto(anchor.X,anchor.Z,anchor.Y+0.1,150) end
    if not surface then pecaAviso:FireClient(p,{erro=anterior and "Nenhum piso abaixo para restaurar o token." or "Nenhum teto valido acima do token (ate 150 studs)."});return end
    local invertido=not anterior
    m:SetAttribute("Invertido",invertido)
-   local dest=Vector3.new(surface.X,surface.Y+(invertido and -grid.margem or grid.margem),surface.Z)
+   local dest=Vector3.new(surface.X,surface.Y+(invertido and -.03 or .03),surface.Z)
    if not grid:livre(m,dest) then m:SetAttribute("Invertido",anterior);pecaAviso:FireClient(p,{erro="Sem espaco livre nesse apoio."});return end
    movimentacoes[p]=nil
    base.CFrame=CFrame.new(dest.X,dest.Y+(invertido and -BASE_ALT/2 or BASE_ALT/2),dest.Z)*CFrame.Angles(0,0,math.pi/2)
@@ -890,29 +819,16 @@ pecaControl.OnServerEvent:Connect(function(p, acao, a, b, c)
   mudou=true;return
  end
 
-	if acao == "move" then
-		local m = pecaDoCliente(p, a)
-		local pos = posicaoOk(b)
-		if not (m and pos) then return end
-		if not podeMexer(p, m) then return end
-		local base = m:FindFirstChild("Base")
-		if not base then return end
-		if m:GetAttribute("SelecionadorId") ~= p.UserId then return end
-  -- Guarda o destino, nao descarta o percurso por credito/leash de rede.
-  local pe=base.Position+Vector3.new(0,m:GetAttribute("Invertido")==true and BASE_ALT/2 or -BASE_ALT/2,0)
-  local dest=grid:destino(m,pos,pos.Y)
-  if not dest then
-   movimentacoes[p]=nil
-   if not p:GetAttribute("NexoraGridAviso") or os.clock()-p:GetAttribute("NexoraGridAviso")>1 then
-    p:SetAttribute("NexoraGridAviso",os.clock())
-    pecaAviso:FireClient(p,{erro="Destino sem piso livre na grade."})
-   end
-   return
-  end
-  movimentacoes[p]={m=m,alvo=dest}
-
-		return
-	end
+ if acao=="move" then
+  local m=pecaDoCliente(p,a);local pos=posicaoOk(b)
+  if not m or not pos or not podeMexer(p,m,true) or m:GetAttribute("SelecionadorId")~=p.UserId then return end
+  movimentacoes[p]={m=m,alvo=pos};mudou=true;return
+ end
+ if acao=="colisao" then
+  local m=pecaDoCliente(p,a)
+  if not m or m:GetAttribute("Tipo")~="obj" or not podeMexer(p,m,true) then return end
+  m:SetAttribute("Colisao",not (m:GetAttribute("Colisao")==true));aplicar(m);mudou=true;return
+ end
 
  if acao=="rotate" then
   local m=pecaDoCliente(p,a)
@@ -1086,9 +1002,9 @@ pecaControl.OnServerEvent:Connect(function(p, acao, a, b, c)
    local pasta=pastaPistas();if not pasta then erro("Pasta Pistas indisponivel.");return end
    if pasta:FindFirstChild(nome) then erro("Ja existe um modelo com esse nome.");return end
    local ok,info=pcall(function() return game:GetService("MarketplaceService"):GetProductInfo(num) end)
-   if not ok or info.AssetTypeId~=Enum.AssetType.Model.Value then erro("O ID precisa ser de um Model Roblox.");return end
-   local certo,pacote=pcall(function() return game:GetService("InsertService"):LoadAsset(num) end)
-   if not certo or not pacote then erro("Modelo nao autorizado para importacao nesta experiencia.");return end
+   if ok and info and info.AssetTypeId~=Enum.AssetType.Model.Value then erro("Use o ID de um modelo 3D da Creator Store.");return end
+   local certo,pacote=carregarAsset(num)
+   if not certo or not pacote then erro("Ative Allow Loading Third Party Assets nas configuracoes da experiencia para modelos publicos gratuitos; assets privados exigem permissao.");return end
    limparPista(pacote)
    if not ehMestre(p) or not p.Parent or pasta:FindFirstChild(nome) or #bd.pistas>=60 then pacote:Destroy();erro("Importacao cancelada: papel ou catalogo alterado.");return end
    local partes=0;for _,o in ipairs(pacote:GetDescendants()) do if o:IsA("BasePart") then partes=partes+1 end end
@@ -1150,31 +1066,19 @@ getDados.OnServerInvoke = function(p)
 	return dadosDe(p)
 end
 
--- Caminho livre: movimento continuo. Caminho bloqueado: reposiciona no
--- destino VALIDADO, conforme solicitado; nunca dentro de uma parede/sem piso.
 RunService.Heartbeat:Connect(function(dt)
  for p,estado in pairs(movimentacoes) do
   local m=estado.m
-  if not p.Parent or not m or not m.Parent or m:GetAttribute("SelecionadorId")~=p.UserId or not podeMexer(p,m) then
-   movimentacoes[p]=nil
+  if not p.Parent or not m or not m.Parent or m:GetAttribute("SelecionadorId")~=p.UserId or not podeMexer(p,m,true) then movimentacoes[p]=nil
   else
    local base=m:FindFirstChild("Base")
-   local dest=grid:destino(m,estado.alvo,estado.alvo.Y)
-   if not base or not dest then movimentacoes[p]=nil else
+   if base then
     local pe=base.Position+Vector3.new(0,m:GetAttribute("Invertido")==true and BASE_ALT/2 or -BASE_ALT/2,0)
-    local delta=dest-pe
-    if delta.Magnitude<.005 then movimentacoes[p]=nil else
-     local step=delta.Magnitude
-     local candidate=pe+delta.Unit*step
-     local nextPos=grid:destino(m,candidate,candidate.Y)
-     if not nextPos or not grid:segmento(m,pe,nextPos) then
-      nextPos=dest -- Fallback intencional: ignora SOMENTE bloqueio do trajeto.
-     end
-     base.CFrame=CFrame.new(nextPos.X,nextPos.Y+(m:GetAttribute("Invertido")==true and -BASE_ALT/2 or BASE_ALT/2),nextPos.Z)*CFrame.Angles(0,0,math.pi/2)
-     aplicar(m);mudou=true
-     if (nextPos-dest).Magnitude<.005 then movimentacoes[p]=nil end
-    end
+    local dest=grid:avancar(m,pe,estado.alvo)
+    base.CFrame=CFrame.new(dest.X,dest.Y+(m:GetAttribute("Invertido")==true and -BASE_ALT/2 or BASE_ALT/2),dest.Z)*CFrame.Angles(0,0,math.pi/2)
+    aplicar(m);mudou=true
    end
+   movimentacoes[p]=nil
   end
  end
 end)
@@ -1200,7 +1104,7 @@ end)
 
 carregar()
 
-remotes:SetAttribute("NexoraTokenVersao","2.9")
+remotes:SetAttribute("NexoraTokenVersao","3.2.1")
 print("[OrdemP] TokenServer pronto (" .. #pecasFolder:GetChildren() .. " pecas no mapa)")
 if not temStore then
 	print("[OrdemP] TokenServer: ligue Enable Studio Access to API Services pra salvar")

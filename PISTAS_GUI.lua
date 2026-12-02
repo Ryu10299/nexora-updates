@@ -1,4 +1,4 @@
--- Nexora V3.2 | LocalScript PistasGui em StarterPlayer > StarterPlayerScripts
+-- Nexora V3.2.1 | LocalScript PistasGui em StarterPlayer > StarterPlayerScripts
 -- O examinador usa uma copia LOCAL em WorldModel. Nenhuma rotacao e enviada ao servidor.
 local Players=game:GetService("Players")
 local UIS=game:GetService("UserInputService")
@@ -13,13 +13,13 @@ local gui=make("ScreenGui",{Name="NexoraPistasGui",ResetOnSpawn=false,IgnoreGuiI
 -- A biblioteca e apenas a fonte: nao desenhar copias extras no mapa.
 local observed={}
 local function observarBiblioteca(f)
- if f.Name~="Pistas" or observed[f] then return end
+ if (f.Name~="Pistas" and f.Name~="3DModelos") or observed[f] then return end
  observed[f]=true
  local function hide(o) if o:IsA("BasePart") then o.LocalTransparencyModifier=1 end end
  for _,o in ipairs(f:GetDescendants()) do hide(o) end
  f.DescendantAdded:Connect(hide)
 end
-local lib=workspace:FindFirstChild("Pistas");if lib then observarBiblioteca(lib) end
+for _,name in ipairs({"Pistas","3DModelos"}) do local lib=workspace:FindFirstChild(name);if lib then observarBiblioteca(lib) end end
 workspace.ChildAdded:Connect(observarBiblioteca)
 local overlay=nil
 local model=nil
@@ -141,4 +141,4 @@ end)
 _G.Nexora_VerPista=abrir
 _G.Nexora_FecharPista=fechar
 script.Destroying:Connect(function() fechar();_G.Nexora_VerPista=nil;_G.Nexora_FecharPista=nil end)
-print("[Nexora] PistasGui V3.2 pronto")
+print("[Nexora] PistasGui V3.2.1 pronto")

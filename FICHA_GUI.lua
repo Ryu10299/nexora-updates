@@ -165,12 +165,12 @@ local function medidasFicha()
  local h=math.max(220,painel.Size.Y.Offset-24)
  local topo=compacto and 82 or 90
  local gap=compacto and 8 or 12
- local foto=compacto and math.floor(w*.16) or 180
+ local foto=0
  local hist=compacto and math.floor(w*.28) or 238
  local altura=h-topo-36
- local centro=w-foto-hist-2*gap
+ local centro=w-hist-gap
  return {w=w,h=h,topo=topo,gap=gap,foto=foto,hist=hist,
-  centro=centro,xCentro=foto+gap,xHist=w-hist,altura=altura}
+  centro=centro,xCentro=0,xHist=w-hist,altura=altura}
 end
 
 task.spawn(function()
@@ -293,30 +293,8 @@ local function botao(pai, props)
 	return b
 end
 
--- Foto da ficha: moldura preta 9:16 e campo de ID abaixo.
-local fotoPainel=criar("Frame",{Name="FotoFicha",Position=UDim2.fromOffset(0,34),Size=UDim2.fromOffset(180,374),BackgroundTransparency=1,BorderSizePixel=0},painel)
-local fotoNome=criar("TextLabel",{Position=UDim2.fromOffset(0,0),Size=UDim2.new(1,0,0,22),Text="",TextWrapped=true,TextSize=12,TextColor3=COR.ciano,BackgroundTransparency=1},fotoPainel)
-local fotoImagem=criar("ImageLabel",{Name="Retrato9x16",Position=UDim2.fromOffset(0,26),Size=UDim2.fromOffset(180,320),BackgroundColor3=Color3.new(0,0,0),Image="",ScaleType=Enum.ScaleType.Fit,BorderSizePixel=0},fotoPainel)
-local campoFoto=criar("TextBox",{Name="IdFoto",Position=UDim2.fromOffset(0,350),Size=UDim2.new(1,0,0,28),Text="",PlaceholderText="ID da imagem",ClearTextOnFocus=false,TextSize=11,TextColor3=COR.branco,BackgroundColor3=COR.painel,BorderSizePixel=0},fotoPainel);canto(5,campoFoto)
-atualizarFoto=function()
- fotoPainel.Visible=not listaVisivel
- local m=medidasFicha()
- local width=math.min(m.foto,math.max(36,(m.altura-64)*9/16))
- fotoPainel.Position=UDim2.fromOffset(0,m.topo)
- fotoPainel.Size=UDim2.fromOffset(m.foto,m.altura)
- fotoNome.Text=ficha.nome or ""
- fotoNome.Size=UDim2.new(1,0,0,26)
- fotoImagem.Position=UDim2.fromOffset(0,30)
- fotoImagem.Size=UDim2.fromOffset(width,width*16/9)
- campoFoto.Position=UDim2.fromOffset(0,34+width*16/9)
- campoFoto.Size=UDim2.new(1,0,0,26)
- fotoImagem.Image=Regras.foto(ficha.foto)
- if UIS:GetFocusedTextBox()~=campoFoto then campoFoto.Text=(ficha.foto or ""):gsub("^rbxassetid://","") end
-end
-campoFoto.FocusLost:Connect(function()
- ficha.foto=Regras.foto(campoFoto.Text);fotoImagem.Image=ficha.foto
- if alvoFicha then mudarFicha:FireServer("foto",ficha.foto,alvoFicha) end
-end)
+-- Fotos retiradas da interface; dados antigos nao sao apagados.
+atualizarFoto=function() end
 
 -- NOME / ORIGEM
 rotulo(0, "Nome")
@@ -1182,6 +1160,7 @@ end
 
 -- Recursos: delta atomico no servidor; edicao A/B em um unico salvamento.
 local barrasEditando=false
+local barrasOriginais=nil
 local construirBarras
 local function recursoBtn(parent,name,text,pos,size,fn)
  local b=botao(parent,{Name=name,Text=text,Position=pos,Size=size,TextSize=11,Font=Enum.Font.GothamBold,BackgroundColor3=COR.card2})
@@ -1191,6 +1170,10 @@ construirBarras=function()
  ficha.barras=Regras.sanearBarras(ficha.barras)
  local y=0
  recursoBtn(abaConteudo,"EditarBarras",barrasEditando and "Cancelar" or "Editar",UDim2.new(1,-92,0,y),UDim2.fromOffset(88,28),function()
+  if barrasEditando then
+   if barrasOriginais then ficha.barras=Regras.copiar(barrasOriginais) end
+   barrasOriginais=nil
+  else barrasOriginais=Regras.copiar(ficha.barras) end
   barrasEditando=not barrasEditando
   limparAba();local h=construirBarras();abaConteudo.CanvasSize=UDim2.fromOffset(0,h)
   if not barrasEditando and _G.Nexora_AbasAtualizar then _G.Nexora_AbasAtualizar() end
@@ -1204,7 +1187,15 @@ construirBarras=function()
    local function field(name,text,x,w,fy)
     local t=criar("TextBox",{Name=name,Position=UDim2.new(x,2,0,fy),Size=UDim2.new(w,-6,0,28),Text=tostring(text),ClearTextOnFocus=false,TextColor3=COR.branco,TextSize=12,BackgroundColor3=COR.painel,BorderSizePixel=0,ZIndex=24},abaConteudo);canto(5,t);return t
    end
-   local nome=field("BarraNome_"..b.id,b.nome,0,1,yy)
+   local nome=field("BarraNome_"..b.id,b.nome,0,(b.id=="vida" or b.id=="determinacao") and 1 or .72,yy)
+   if b.id~="vida" and b.id~="determinacao" then
+    local remover=recursoBtn(abaConteudo,"ApagarBarra_"..b.id,"Apagar",UDim2.new(.72,2,0,yy),UDim2.new(.28,-6,0,28),function()
+     for j,v in ipairs(campos) do copia[j].nome=v.nome.Text;copia[j].atual=tonumber(v.atual.Text) or 0;copia[j].maximo=tonumber(v.maximo.Text) or 0 end
+     table.remove(copia,i);ficha.barras=Regras.sanearBarras(copia)
+     limparAba();local h=construirBarras();abaConteudo.CanvasSize=UDim2.fromOffset(0,h)
+    end)
+    remover.TextColor3=COR.ruim
+   end
    criar("TextLabel",{Position=UDim2.fromOffset(2,yy+30),Size=UDim2.new(1,0,0,16),Text="A: atual                       B: máximo",TextSize=10,TextColor3=COR.ciano,BackgroundTransparency=1,ZIndex=24},abaConteudo)
    local atual=field("BarraAtual_"..b.id,b.atual,0,.5,yy+48)
    local maximo=field("BarraMaximo_"..b.id,b.maximo,.5,.5,yy+48)
@@ -1218,7 +1209,7 @@ construirBarras=function()
     copia[i].maximo=Regras.inteiro(v.maximo.Text,0,1000000,copia[i].maximo)
     copia[i].atual=Regras.inteiro(v.atual.Text,0,copia[i].maximo,copia[i].atual)
    end
-   barrasEditando=false;ficha.barras=Regras.sanearBarras(copia)
+   barrasEditando=false;barrasOriginais=nil;ficha.barras=Regras.sanearBarras(copia)
    salvarTabela("barras",ficha.barras)
    if _G.Nexora_AbasAtualizar then _G.Nexora_AbasAtualizar() end
   end)
@@ -2172,7 +2163,7 @@ pintarFichaExtra=function(cor,fundo)
   if st then st.Color=ficha.intencao and cor or COR.borda end
  end
 end
--- Abas acima centralizadas; foto esquerda, lista central, rolagens direita.
+-- Abas acima centralizadas; ficha ampla a esquerda e rolagens a direita.
 -- Nenhuma coluna vai para baixo no celular, inclusive em modo retrato.
 aplicarLayout = function()
  local m=medidasFicha()
@@ -2326,4 +2317,4 @@ player:GetAttributeChangedSignal("NexoraPapel"):Connect(function()
  end
 end)
 souMestre=player:GetAttribute("NexoraPapel")=="Mestre"
-log("V3.1 pronta - clique em Fic para abrir/fechar")
+log("V3.2.1 pronta - clique em Fic para abrir/fechar")

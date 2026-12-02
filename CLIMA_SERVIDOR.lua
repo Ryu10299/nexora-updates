@@ -50,16 +50,16 @@ local function garantir(nome, classe)
 	return obj
 end
 
--- UMA SO atmosfera. E nela que a nevoa aparece (Density = 0.51 em toda cena).
+-- UMA SO atmosfera. E nela que a nevoa aparece (Density reforcada por cena).
 -- Duas atmosferas no Lighting brigam entre si e a nevoa "some" -- era esse
 -- o motivo de a nevoa nao ativar em nenhuma cena na versao anterior.
 local atmosfera = garantir("AtmosferaClima", "Atmosphere")
 local correcao = garantir("CorClima", "ColorCorrectionEffect")
 
-local DENSIDADE_NEVOA = 0.51 -- pedido: sempre 0.51
-local DENSIDADE_NEVOA_SANGUE = 0.51
+local DENSIDADE_NEVOA = 0.68 -- V3.2.1: nevoa mais forte nas cenas normais
+local DENSIDADE_NEVOA_SANGUE = 0.82
 local OFFSET_NEVOA = 0      -- pedido: offset 0 em toda cena
-local HAZE_NEVOA = 0.21     -- pedido: Haze 0.21 em toda cena (nunca sai disso)
+local HAZE_NEVOA = 2.8     -- pedido: Haze reforcado nas cenas normais
 
 -- limpa atmosferas antigas/sobrando (so pode existir uma)
 for _, obj in ipairs(Lighting:GetDescendants()) do
@@ -187,7 +187,7 @@ ANACRO[#ANACRO + 1] = { h = 30, c = ANACRO[1].c }
 
 --==============================================================
 -- NEVOA  (usa a MESMA atmosfera do ceu)
--- Pedido do usuario: Density SEMPRE 0.51 e Offset SEMPRE 0.
+-- Pedido do usuario: Density 0.68 nas cenas normais e Offset SEMPRE 0.
 -- O que muda e so a COR: branca nas cenas normais, vermelha no Ceu de Sangue.
 --==============================================================
 local NEVOA = {
@@ -202,12 +202,12 @@ local function semNevoa(t)
 	return { density = 0, haze = t.haze, offset = OFFSET_NEVOA, color = t.color, decay = t.decay, corCeu = true }
 end
 
--- nevoa da Lua de Sangue: sobe aos poucos (0.22 -> 0.38 -> 0.51).
+-- nevoa da Lua de Sangue: sobe aos poucos (0.55 -> 0.70 -> 0.82).
 local SANGUE = {
 	-- estagios: so a densidade cresce; Haze 10, Glare 10, Color 85,0,0, Decay 165,0,0
 	estagios = {
-		{ density = 0.22, haze = 10, glare = 10, offset = OFFSET_NEVOA, color = Color3.fromRGB(85, 0, 0), decay = Color3.fromRGB(165, 0, 0) },
-		{ density = 0.38, haze = 10, glare = 10, offset = OFFSET_NEVOA, color = Color3.fromRGB(85, 0, 0), decay = Color3.fromRGB(165, 0, 0) },
+		{ density = 0.55, haze = 10, glare = 10, offset = OFFSET_NEVOA, color = Color3.fromRGB(85, 0, 0), decay = Color3.fromRGB(165, 0, 0) },
+		{ density = 0.70, haze = 10, glare = 10, offset = OFFSET_NEVOA, color = Color3.fromRGB(85, 0, 0), decay = Color3.fromRGB(165, 0, 0) },
 		{ density = DENSIDADE_NEVOA_SANGUE, haze = 10, glare = 10, offset = OFFSET_NEVOA, color = Color3.fromRGB(85, 0, 0), decay = Color3.fromRGB(165, 0, 0) },
 	},
 	intervalo = 1.4, -- segundos de cada estagio (3 x 1.4 = 4.2s, dentro do limite de 6s)
