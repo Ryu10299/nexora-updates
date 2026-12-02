@@ -1,10 +1,10 @@
 
 {
   "product": "Nexora Tabletop",
-  "version": "3.2.1",
+  "version": "3.2.2",
   "channel": "stable",
   "minimum_installer_version": "1.0.0",
-  "release_notes": "Atualização V3.2.1: correções nos sistemas de câmera e tokens, além das correções pequenas de código e revisamento do grid",
+  "release_notes": "Atualização V3.2.2: correções nos sistemas de câmera e tokens, além das correções pequenas de código e revisamento do grid",
   "files": [
     {
       "name": "CAM_GUI",
