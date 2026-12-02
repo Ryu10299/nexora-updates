@@ -7,63 +7,108 @@
   "files": [
     {
       "name": "CAM_GUI",
-      "path": "CAM_GUI.lua"
+      "path": "CAM_GUI.lua",
+      "instance_name": "CamGui",
+      "type": "LocalScript",
+      "target": "StarterPlayerScripts"
     },
     {
       "name": "CAM_SERVIDOR",
-      "path": "CAM_SERVIDOR.lua"
+      "path": "CAM_SERVIDOR.lua",
+      "instance_name": "CamServer",
+      "type": "Script",
+      "target": "ServerScriptService"
     },
     {
       "name": "CLIMA_GUI",
-      "path": "CLIMA_GUI.lua"
+      "path": "CLIMA_GUI.lua",
+      "instance_name": "ClimaGui",
+      "type": "LocalScript",
+      "target": "StarterPlayerScripts"
     },
     {
       "name": "CLIMA_SERVIDOR",
-      "path": "CLIMA_SERVIDOR.lua"
+      "path": "CLIMA_SERVIDOR.lua",
+      "instance_name": "ClimaServer",
+      "type": "Script",
+      "target": "ServerScriptService"
     },
     {
       "name": "FICHA_GUI",
-      "path": "FICHA_GUI.lua"
+      "path": "FICHA_GUI.lua",
+      "instance_name": "FichaGui",
+      "type": "LocalScript",
+      "target": "StarterPlayerScripts"
     },
     {
       "name": "FICHA_REGRAS",
-      "path": "FICHA_REGRAS.lua"
+      "path": "FICHA_REGRAS.lua",
+      "instance_name": "FichaRegras",
+      "type": "ModuleScript",
+      "target": "ReplicatedStorage"
     },
     {
       "name": "FICHA_SERVIDOR",
-      "path": "FICHA_SERVIDOR.lua"
+      "path": "FICHA_SERVIDOR.lua",
+      "instance_name": "FichaServer",
+      "type": "Script",
+      "target": "ServerScriptService"
     },
     {
       "name": "INIMIGO_GUI",
-      "path": "INIMIGO_GUI.lua"
+      "path": "INIMIGO_GUI.lua",
+      "instance_name": "InimigoGui",
+      "type": "LocalScript",
+      "target": "StarterPlayerScripts"
     },
     {
       "name": "PISTAS_GUI",
-      "path": "PISTAS_GUI.lua"
+      "path": "PISTAS_GUI.lua",
+      "instance_name": "PistasGui",
+      "type": "LocalScript",
+      "target": "StarterPlayerScripts"
     },
     {
       "name": "PISTA_IMAGEM",
-      "path": "PISTA_IMAGEM.lua"
+      "path": "PISTA_IMAGEM.lua",
+      "instance_name": "PistaImagem",
+      "type": "ModuleScript",
+      "target": "ServerScriptService"
     },
     {
       "name": "TOKEN_GUI",
-      "path": "TOKEN_GUI.lua"
+      "path": "TOKEN_GUI.lua",
+      "instance_name": "TokenGui",
+      "type": "LocalScript",
+      "target": "StarterPlayerScripts"
     },
     {
       "name": "TOKEN_SERVIDOR",
-      "path": "TOKEN_SERVIDOR.lua"
+      "path": "TOKEN_SERVIDOR.lua",
+      "instance_name": "TokenServer",
+      "type": "Script",
+      "target": "ServerScriptService"
     },
     {
       "name": "TURNO_REGRAS",
-      "path": "TURNO_REGRAS.lua"
+      "path": "TURNO_REGRAS.lua",
+      "instance_name": "TurnoRegras",
+      "type": "ModuleScript",
+      "target": "ReplicatedStorage"
     },
     {
       "name": "UI_KIT",
-      "path": "UI_KIT.lua"
+      "path": "UI_KIT.lua",
+      "instance_name": "UI_Kit",
+      "type": "ModuleScript",
+      "target": "ReplicatedStorage"
     },
     {
       "name": "UI_RESPONSIVA",
-      "path": "UI_RESPONSIVA.lua"
+      "path": "UI_RESPONSIVA.lua",
+      "instance_name": "UIResponsiva",
+      "type": "LocalScript",
+      "target": "StarterPlayerScripts"
     }
   ]
 }
