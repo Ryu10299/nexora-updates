@@ -1,4 +1,4 @@
--- Nexora V3.2.3 - pacote completo
+-- Nexora V3.2.4 - pacote completo
 --[[
 TIPO: LocalScript
 ONDE: StarterPlayer > StarterPlayerScripts
@@ -1494,7 +1494,7 @@ local function construirRituais()
 	local ALT_ABERTA = 34 + 8 + 3 * ALT_LINHA + GAP + ALT_EFEITO + GAP + ALT_LINHA + GAP + ALT_BIO + GAP + ALT_ACOES + GAP
 
 	if not combateRemote then
-		uiLabel(abaConteudo,"Rituais precisam do FichaServer V3.2.3. Atualize o servidor e entre de novo.",8,60)
+		uiLabel(abaConteudo,"Rituais precisam do FichaServer V3.2.4. Atualize o servidor e entre de novo.",8,60)
 		abaConteudo.CanvasSize = UDim2.fromOffset(0,80)
 		return
 	end
@@ -1539,7 +1539,7 @@ local function construirRituais()
 
 	local function editarRitual(acao,data)
 		combateRemote = opcional("CombateControl","RemoteFunction")
-		if not combateRemote then mostrarAviso("Rituais precisam do FichaServer V3.2.3."); return false end
+		if not combateRemote then mostrarAviso("Rituais precisam do FichaServer V3.2.4."); return false end
 		local ok,d = pcall(function() return combateRemote:InvokeServer(acao,data,alvoFicha) end)
 		if not ok or type(d) ~= "table" then mostrarAviso("Falha ao salvar ritual."); return false end
 		if d.erro then mostrarAviso(d.erro); return false end
@@ -1811,7 +1811,7 @@ construirCombate=function()
  abaTitulo.Text="COMBATE"
  combateRemote=opcional("CombateControl","RemoteFunction")
  if not combateRemote then
-  uiLabel(abaConteudo,"Itens de combate precisam do FichaServer V3.2.3. Atualize o servidor e entre de novo.",8,60)
+  uiLabel(abaConteudo,"Itens de combate precisam do FichaServer V3.2.4. Atualize o servidor e entre de novo.",8,60)
   abaConteudo.CanvasSize=UDim2.fromOffset(0,80)
   return
  end
@@ -1909,7 +1909,7 @@ construirTurno=function()
  abaTitulo.Text="TURNOS"
  turnosGet=opcional("TurnoDados","RemoteFunction")
  if not turnosGet then
-  uiLabel(abaConteudo,"Turnos precisam do FichaServer V3.2.3. Atualize o servidor e entre de novo.",8,60)
+  uiLabel(abaConteudo,"Turnos precisam do FichaServer V3.2.4. Atualize o servidor e entre de novo.",8,60)
   abaConteudo.CanvasSize=UDim2.fromOffset(0,80)
   return
  end
@@ -2317,4 +2317,4 @@ player:GetAttributeChangedSignal("NexoraPapel"):Connect(function()
  end
 end)
 souMestre=player:GetAttribute("NexoraPapel")=="Mestre"
-log("V3.2.3 pronta - clique em Fic para abrir/fechar")
+log("V3.2.4 pronta - clique em Fic para abrir/fechar")

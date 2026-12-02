@@ -1,4 +1,4 @@
--- Nexora V3.2.3 - pacote completo
+-- Nexora V3.2.4 - pacote completo
 --[[
 TIPO: Script
 ONDE: ServerScriptService
@@ -56,10 +56,10 @@ end
 local atmosfera = garantir("AtmosferaClima", "Atmosphere")
 local correcao = garantir("CorClima", "ColorCorrectionEffect")
 
-local DENSIDADE_NEVOA = 0.52 -- V3.2.3: nevoa mais forte nas cenas normais
-local DENSIDADE_NEVOA_SANGUE = 0.52
+local DENSIDADE_NEVOA = 0.68 -- V3.2.4: nevoa mais forte nas cenas normais
+local DENSIDADE_NEVOA_SANGUE = 0.82
 local OFFSET_NEVOA = 0      -- pedido: offset 0 em toda cena
-local HAZE_NEVOA = 2.0     -- pedido: Haze reforcado nas cenas normais
+local HAZE_NEVOA = 2.8     -- pedido: Haze reforcado nas cenas normais
 
 -- limpa atmosferas antigas/sobrando (so pode existir uma)
 for _, obj in ipairs(Lighting:GetDescendants()) do
@@ -187,7 +187,7 @@ ANACRO[#ANACRO + 1] = { h = 30, c = ANACRO[1].c }
 
 --==============================================================
 -- NEVOA  (usa a MESMA atmosfera do ceu)
--- Pedido do usuario: Density 0.52 nas cenas normais e Offset SEMPRE 0.
+-- Pedido do usuario: Density 0.68 nas cenas normais e Offset SEMPRE 0.
 -- O que muda e so a COR: branca nas cenas normais, vermelha no Ceu de Sangue.
 --==============================================================
 local NEVOA = {
@@ -206,9 +206,9 @@ end
 local SANGUE = {
 	-- Paleta vermelha: a cena nao reinicia a nevoa ao ser ativada.
 	estagios = {
-		{ density = 0.48, haze = 2, glare = 2, offset = OFFSET_NEVOA, color = Color3.fromRGB(85, 0, 0), decay = Color3.fromRGB(165, 0, 0) },
-		{ density = 0.56, haze = 2, glare = 2, offset = OFFSET_NEVOA, color = Color3.fromRGB(85, 0, 0), decay = Color3.fromRGB(165, 0, 0) },
-		{ density = DENSIDADE_NEVOA_SANGUE, haze = 2, glare = 2, offset = OFFSET_NEVOA, color = Color3.fromRGB(85, 0, 0), decay = Color3.fromRGB(165, 0, 0) },
+		{ density = 0.55, haze = 10, glare = 2, offset = OFFSET_NEVOA, color = Color3.fromRGB(85, 0, 0), decay = Color3.fromRGB(165, 0, 0) },
+		{ density = 0.70, haze = 10, glare = 2, offset = OFFSET_NEVOA, color = Color3.fromRGB(85, 0, 0), decay = Color3.fromRGB(165, 0, 0) },
+		{ density = DENSIDADE_NEVOA_SANGUE, haze = 10, glare = 2, offset = OFFSET_NEVOA, color = Color3.fromRGB(85, 0, 0), decay = Color3.fromRGB(165, 0, 0) },
 	},
 	intervalo = 1.4, -- segundos de cada estagio (3 x 1.4 = 4.2s, dentro do limite de 6s)
 }
@@ -324,8 +324,10 @@ local function escreverNevoa(n)
 end
 
 --==============================================================
--- V3.2.3: uma unica atmosfera, sem resets entre Lua de Sangue e nevoa.
+-- V3.2.4: uma unica atmosfera, sem resets entre Lua de Sangue e nevoa.
 --==============================================================
+local ajustesNevoa={normal={densidade=.68,forca=2.8},sangue={densidade=.82,forca=10}}
+local ultimoAjuste={}
 local climaAtual="Dia"
 local nevooLigada=false
 local anacronismoAtivo=false
@@ -342,7 +344,8 @@ local function novo(tipo,de,para,total)
 end
 local function estado()
  return {clima=climaAtual,nevoa=nevooLigada,sangue=climaAtual=="Sangue" and not anacronismoAtivo,
-  anacronismo=anacronismoAtivo,duracaoAnacronismo=CICLO_ANACRONISMO}
+  anacronismo=anacronismoAtivo,duracaoAnacronismo=CICLO_ANACRONISMO,
+  ajustesNevoa={normal=copiar(ajustesNevoa.normal),sangue=copiar(ajustesNevoa.sangue)}}
 end
 local function avisar()
  for _,p in ipairs(Players:GetPlayers()) do remote:FireClient(p,estado()) end
@@ -350,7 +353,10 @@ end
 local function alvoNevoa()
  local alvo=climaAtual=="Sangue" and SANGUE.estagios[3] or (NEVOA[climaAtual] or NEVOA.Dia)
  if not nevooLigada then return semNevoa(alvo) end
- return copiar(alvo)
+ local n=copiar(alvo)
+ local ajuste=ajustesNevoa[climaAtual=="Sangue" and "sangue" or "normal"]
+ n.density=ajuste.densidade;n.haze=ajuste.forca
+ return n
 end
 local function transicionar(nome)
  if not CLIMAS[nome] then return false end
@@ -358,9 +364,6 @@ local function transicionar(nome)
  novo("cena",atualCena,CLIMAS[nome],DURACAO_CENA)
  -- Parte do estado REAL atual. Nao zera Density/Color para iniciar Sangue.
  local alvo=alvoNevoa()
- if nome=="Sangue" and nevooLigada and atualNevoa.density>.02 then
-  alvo.density=atualNevoa.density;alvo.haze=atualNevoa.haze;alvo.glare=atualNevoa.glare
- end
  novo("nevoa",atualNevoa,alvo,nome=="Sangue" and 4.2 or DURACAO_NEVOA)
  avisar();return true
 end
@@ -376,7 +379,8 @@ RunService.Heartbeat:Connect(function(dt)
   anacronismoHora=6+24*progress
   atualCena=paletaAnacronismo(anacronismoHora)
   if nevooLigada then
-   local alvo={density=DENSIDADE_NEVOA,haze=HAZE_NEVOA,offset=0,
+   local ajuste=ajustesNevoa[climaAtual=="Sangue" and "sangue" or "normal"]
+   local alvo={density=ajuste.densidade,haze=ajuste.forca,offset=0,
     color=atualCena.atmColor,decay=atualCena.atmDecay}
    -- Entrada/saida de cor progressiva, preservando a densidade existente.
    atualNevoa=interpolar(anacroNevoaInicio or alvo,alvo,suavizar(math.min(1,anacronismoTempo/.8)))
@@ -403,6 +407,30 @@ end)
 remote.OnServerEvent:Connect(function(plr,acao,valor)
  if acao=="Estado" then remote:FireClient(plr,estado());return end
  if plr:GetAttribute("NexoraPapel")~="Mestre" then return end
+ if acao=="AjustarNevoa" then
+  if type(valor)~="table" or (valor.modo~="normal" and valor.modo~="sangue") then return end
+  local d,f=valor.densidade,valor.forca
+  if type(d)~="number" or type(f)~="number" or d~=d or f~=f or math.abs(d)==math.huge or math.abs(f)==math.huge then return end
+  -- O cliente envia no maximo 12.5 pedidos/s. O servidor limita abusos.
+  local agora=os.clock()
+  local rate=ultimoAjuste[plr]
+  if not rate or agora-rate.inicio>=1 then rate={inicio=agora,count=0};ultimoAjuste[plr]=rate end
+  rate.count=rate.count+1;if rate.count>30 then return end
+  local ajuste=ajustesNevoa[valor.modo]
+  ajuste.densidade=math.clamp(d,0,1);ajuste.forca=math.clamp(f,0,10)
+  local modoAtual=climaAtual=="Sangue" and "sangue" or "normal"
+  if nevooLigada and modoAtual==valor.modo then
+   -- Atualiza a intensidade sem reiniciar a transicao de cor.
+   atualNevoa.density=ajuste.densidade;atualNevoa.haze=ajuste.forca
+   if trNevoa then
+    trNevoa.de.density=ajuste.densidade;trNevoa.para.density=ajuste.densidade
+    trNevoa.de.haze=ajuste.forca;trNevoa.para.haze=ajuste.forca
+   end
+   if anacroNevoaInicio then anacroNevoaInicio.density=ajuste.densidade;anacroNevoaInicio.haze=ajuste.forca end
+   escreverNevoa(atualNevoa)
+  end
+  avisar();return
+ end
  if acao=="Nevoa" then
   nevooLigada=valor==true
   if anacronismoAtivo then
@@ -421,9 +449,10 @@ remote.OnServerEvent:Connect(function(plr,acao,valor)
  anacronismoAtivo=false
  transicionar(acao)
 end)
+Players.PlayerRemoving:Connect(function(p) ultimoAjuste[p]=nil end)
 Players.PlayerAdded:Connect(function(p)
  p.CharacterAdded:Connect(function() task.wait(1);remote:FireClient(p,estado()) end)
 end)
 -- A flag e a atmosfera comecam ambas desligadas, antes de qualquer pedido.
 escrever(atualCena);escreverNevoa(atualNevoa)
-print("[ClimaServer] V3.2.3 pronto; nevoa inicial OFF")
+print("[ClimaServer] V3.2.4 pronto; nevoa inicial OFF")

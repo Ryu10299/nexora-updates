@@ -1,4 +1,4 @@
--- Nexora V3.2.3 | LocalScript UIResponsiva em StarterPlayer > StarterPlayerScripts
+-- Nexora V3.2.4 | LocalScript UIResponsiva em StarterPlayer > StarterPlayerScripts
 -- Estilo quadrado de cantos arredondados; controles externos nunca cobrem boards.
 local Players=game:GetService("Players")
 local Run=game:GetService("RunService")

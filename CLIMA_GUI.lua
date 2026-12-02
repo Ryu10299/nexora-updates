@@ -1,4 +1,4 @@
--- Nexora V3.2.3 - pacote completo
+-- Nexora V3.2.4 - pacote completo
 --[[
 TIPO: LocalScript
 ONDE: StarterPlayer > StarterPlayerScripts
@@ -11,6 +11,7 @@ local Players = game:GetService("Players")
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
+local RunService = game:GetService("RunService")
 
 local player = Players.LocalPlayer
 print("[ClimaGui] iniciando...")
@@ -132,7 +133,7 @@ TweenService:Create(bordaBtn, TweenInfo.new(1.5, Enum.EasingStyle.Sine, Enum.Eas
 --==============================================================
 -- BOARD
 --==============================================================
-local largura = isMobile and 190 or 240
+local largura = isMobile and 260 or 280
 local board = criar("Frame", {
 	Name = "BoardClima",
 	-- celular: encostado no canto inferior direito e crescendo pra cima,
@@ -150,10 +151,12 @@ local board = criar("Frame", {
 criar("UICorner", { CornerRadius = UDim.new(0, 12) }, board)
 local bordaBoard = criar("UIStroke", { Color = COR.AZUL, Thickness = 1.4, Transparency = 0.3 }, board)
 
-local conteudo = criar("Frame", {
+local conteudo = criar("ScrollingFrame", {
 	Name = "Conteudo",
+ BorderSizePixel=0, ScrollBarThickness=3, ScrollingDirection=Enum.ScrollingDirection.Y,
+ AutomaticCanvasSize=Enum.AutomaticSize.Y, CanvasSize=UDim2.new(), ClipsDescendants=true,
 	Position = UDim2.fromOffset(10, 10),
-	Size = UDim2.new(1, -20, 0, 0),
+	Size = UDim2.new(1, -20, 1, -20),
 	BackgroundTransparency = 1,
 	ZIndex = 21,
 }, board)
@@ -239,7 +242,7 @@ criar("TextLabel", {
 	Position = UDim2.fromOffset(10, 0),
 	Size = UDim2.new(1, -80, 1, 0),
 	Font = Enum.Font.Gotham,
-	Text = "Nevoa branca",
+	Text = "Névoa",
 	TextColor3 = COR.BRANCO,
 	TextSize = isMobile and 12 or 14,
 	TextTruncate = Enum.TextTruncate.AtEnd,
@@ -350,10 +353,83 @@ end
 -- ESTADO
 --==============================================================
 local selecionado = "Dia"
-local nevooLigada = true -- nevoa (Density 0.51) vem ligada em toda cena
+local nevooLigada = false -- estado inicial do servidor: OFF
 local emSangue = false
 local anacronismoAtivo = false
 local remote = nil
+local ajustesNevoa={normal={densidade=.68,forca=2.8},sangue={densidade=.82,forca=10}}
+local sliders={}
+local arrastoNevoa=nil
+local pendenteNevoa=nil
+local ultimoEnvioNevoa=0
+local function modoNevoa() return emSangue and "sangue" or "normal" end
+local function desenharSliders()
+ local modo=modoNevoa();local ajuste=ajustesNevoa[modo]
+ for chave,slider in pairs(sliders) do
+  local v=ajuste[chave];local t=math.clamp(v/slider.max,0,1)
+  slider.fill.Size=UDim2.new(t,0,1,0)
+  slider.handle.Position=UDim2.new(t,0,.5,0)
+  slider.value.Text=string.format(chave=="densidade" and "%.2f" or "%.1f",v)
+  slider.title.Text=(chave=="densidade" and "Densidade" or "Força").." • "..(modo=="sangue" and "Lua de Sangue" or "Normal")
+ end
+end
+local function enviarAjuste(final)
+ if not pendenteNevoa or not remote then return end
+ local agora=os.clock()
+ if not final and agora-ultimoEnvioNevoa<.08 then return end
+ ultimoEnvioNevoa=agora
+ local pacote=pendenteNevoa;pendenteNevoa=nil
+ local ok,err=pcall(function() remote:FireServer("AjustarNevoa",pacote) end)
+ if not ok then warn("[ClimaGui] Ajuste de nevoa: "..tostring(err)) end
+end
+local function moverSlider(slider,x)
+ local size=slider.track.AbsoluteSize.X
+ if size<=0 then return end
+ local t=math.clamp((x-slider.track.AbsolutePosition.X)/size,0,1)
+ local modo=modoNevoa();local ajuste=ajustesNevoa[modo]
+ ajuste[slider.key]=math.floor(t*slider.max*100+.5)/100
+ pendenteNevoa={modo=modo,densidade=ajuste.densidade,forca=ajuste.forca}
+ desenharSliders();enviarAjuste(false)
+end
+local function criarSlider(chave,maximo,ordem)
+ local row=criar("Frame",{Name="Slider_"..chave,Size=UDim2.new(1,0,0,68),LayoutOrder=ordem,BackgroundTransparency=1,ZIndex=22},conteudo)
+ local title=criar("TextLabel",{Name="Titulo",Size=UDim2.new(1,-42,0,22),Text="",TextSize=12,Font=Enum.Font.Gotham,TextXAlignment=Enum.TextXAlignment.Left,TextColor3=COR.CIANO,BackgroundTransparency=1,ZIndex=23},row)
+ local value=criar("TextLabel",{Name="Valor",Position=UDim2.new(1,-42,0,0),Size=UDim2.fromOffset(42,22),Text="",TextSize=12,Font=Enum.Font.GothamBold,TextColor3=COR.CIANO,BackgroundTransparency=1,ZIndex=23},row)
+ local hit=criar("TextButton",{Name="Controle",Position=UDim2.fromOffset(0,24),Size=UDim2.new(1,0,0,40),Text="",BackgroundTransparency=1,AutoButtonColor=false,ZIndex=23},row)
+ local track=criar("Frame",{Name="Barra",Position=UDim2.new(0,8,.5,-4),Size=UDim2.new(1,-16,0,8),BackgroundColor3=COR.AZUL,BorderSizePixel=0,ZIndex=24},hit)
+ criar("UICorner",{CornerRadius=UDim.new(0,4)},track)
+ local fill=criar("Frame",{Name="Preenchimento",Size=UDim2.fromScale(0,1),BackgroundColor3=COR.CIANO,BorderSizePixel=0,ZIndex=25},track)
+ criar("UICorner",{CornerRadius=UDim.new(0,4)},fill)
+ local handle=criar("Frame",{Name="Alca",AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(0,.5),Size=UDim2.fromOffset(18,18),BackgroundColor3=COR.CIANO,BorderSizePixel=0,ZIndex=26},track)
+ criar("UICorner",{CornerRadius=UDim.new(0,6)},handle)
+ local slider={key=chave,max=maximo,title=title,value=value,track=track,fill=fill,handle=handle}
+ sliders[chave]=slider
+ hit.InputBegan:Connect(function(input)
+  if player:GetAttribute("NexoraPapel")~="Mestre" then return end
+  if input.UserInputType~=Enum.UserInputType.MouseButton1 and input.UserInputType~=Enum.UserInputType.Touch then return end
+  arrastoNevoa={slider=slider,input=input,touch=input.UserInputType==Enum.UserInputType.Touch}
+  moverSlider(slider,input.Position.X)
+ end)
+end
+-- Ordens 71/72 deixam as barras depois da linha 7 e antes das linhas deslocadas.
+criarSlider("densidade",1,71)
+criarSlider("forca",10,72)
+-- UIListLayout usa numeros inteiros: desloca as linhas posteriores.
+for _,child in ipairs(conteudo:GetChildren()) do
+ if child:IsA("GuiObject") and child.LayoutOrder>=8 and child.LayoutOrder<71 then child.LayoutOrder=child.LayoutOrder+100 end
+end
+UserInputService.InputChanged:Connect(function(input)
+ local drag=arrastoNevoa;if not drag then return end
+ if (drag.touch and input==drag.input) or (not drag.touch and input.UserInputType==Enum.UserInputType.MouseMovement) then moverSlider(drag.slider,input.Position.X) end
+end)
+UserInputService.InputEnded:Connect(function(input)
+ local drag=arrastoNevoa;if not drag then return end
+ if (drag.touch and input==drag.input) or (not drag.touch and input.UserInputType==Enum.UserInputType.MouseButton1) then
+  moverSlider(drag.slider,input.Position.X);enviarAjuste(true);arrastoNevoa=nil
+ end
+end)
+RunService.Heartbeat:Connect(function() enviarAjuste(false) end)
+desenharSliders()
 
 local function destacar(id)
 	for chave, l in pairs(linhas) do
@@ -418,6 +494,13 @@ local function conectar(r)
 			destacar(estado.clima)
 		end
 		if estado.nevoa ~= nil then nevooLigada = estado.nevoa end
+  if type(estado.ajustesNevoa)=="table" and not arrastoNevoa and not pendenteNevoa then
+   for _,modo in ipairs({"normal","sangue"}) do
+    local a=estado.ajustesNevoa[modo]
+    if type(a)=="table" and type(a.densidade)=="number" and type(a.forca)=="number" then ajustesNevoa[modo]={densidade=a.densidade,forca=a.forca} end
+   end
+  end
+  desenharSliders()
 		if estado.anacronismo ~= nil then anacronismoAtivo = (estado.anacronismo == true) end
 		atualizarNevoa()
 		atualizarAnacronismo()
@@ -456,8 +539,10 @@ end
 -- CLIQUE
 --==============================================================
 local function escolher(id)
+ enviarAjuste(true);arrastoNevoa=nil
 	selecionado = id
 	emSangue = (id == "Sangue")
+ desenharSliders()
 	destacar(id)
 	atualizarNevoa()
 	enviar(id)
@@ -488,12 +573,13 @@ local botaoVisivel = true
 local permissaoMestre = false -- so o Mestre pode ver/usar o Clima
 
 local function altura()
-	local h = layout.AbsoluteContentSize.Y + 20
-	if h < 110 then h = 110 end
+ local h=math.max(110,layout.AbsoluteContentSize.Y+20)
  local cam=workspace.CurrentCamera;local vp=cam and cam.ViewportSize or Vector2.new(1280,720)
+ largura=math.min(isMobile and 260 or 280,math.max(180,vp.X-24))
  local scale=board:FindFirstChildOfClass("UIScale") or criar("UIScale",{Scale=1},board)
- scale.Scale=math.min(1,(vp.Y-24)/h,(vp.X-24)/largura)
-	return h
+ scale.Scale=math.min(1,math.max(.1,(vp.X-24)/largura))
+ -- Conteudo rola em telas baixas, em vez de encolher os textos.
+ return math.min(h,math.max(160,vp.Y-24))
 end
 
 local function abrir()
@@ -509,6 +595,7 @@ local function abrir()
 end
 
 local function fechar()
+ enviarAjuste(true);arrastoNevoa=nil
 	aberto = false
 	tween(board, 0.16, { Size = UDim2.fromOffset(largura, 0) })
 	tween(bordaBoard, 0.2, { Transparency = 0.35 })
@@ -525,6 +612,12 @@ layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
 		board.Size = UDim2.fromOffset(largura, altura())
 	end
 end)
+
+if workspace.CurrentCamera then
+ workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(function()
+  if aberto then local h=altura();board.Size=UDim2.fromOffset(largura,h) end
+ end)
+end
 
 -- C: mostra / esconde o botao (se algum HUD antigo sumiu com ele)
 UserInputService.InputBegan:Connect(function(input, processado)

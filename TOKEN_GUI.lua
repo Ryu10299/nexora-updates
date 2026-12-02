@@ -1,4 +1,4 @@
--- Nexora V3.2.3 - pacote completo
+-- Nexora V3.2.4 - pacote completo
 --[[
 TIPO: LocalScript
 ONDE: StarterPlayer > StarterPlayerScripts
@@ -196,7 +196,7 @@ local painel = criar("Frame", {
 	Name = "Board",
 	AnchorPoint = Vector2.new(0, .5),
 	Position = UDim2.new(0, 12, .5, 0),
-	Size = UDim2.fromOffset(600, 330),
+	Size = UDim2.fromOffset(320, 700),
 	BackgroundColor3 = COR.fundo,
 	BackgroundTransparency = 0.04,
 	BorderSizePixel = 0,
@@ -353,46 +353,51 @@ criar("UIStroke", { Color = COR.ciano, Thickness = 2, Transparency = 0.25 }, btn
 local btnCam=criar("TextButton",{Name="BotaoCam",AnchorPoint=Vector2.new(1,0),Text="Cam",Size=UDim2.fromOffset(54,54),BackgroundColor3=COR.painel,TextColor3=COR.branco,TextSize=13,Font=Enum.Font.GothamBold,BorderSizePixel=0,ZIndex=10,Visible=false},gui)
 canto(8,btnCam);criar("UIStroke",{Color=COR.ciano,Thickness=2,Transparency=.25},btnCam)
 btnCam.Activated:Connect(function()
- if _G.Nexora_CamClique then _G.Nexora_CamClique() else warn("[Nexora] Instale CamGui e CamServer da V3.2.3.") end
+ if _G.Nexora_CamClique then _G.Nexora_CamClique() else warn("[Nexora] Instale CamGui e CamServer da V3.2.4.") end
 end)
 local function ajustarTamanhos()
-	local cam = workspace.CurrentCamera
-	local vp = (cam and cam.ViewportSize) or Vector2.new(1280, 720)
-	local largura = vp.X
+ local cam=workspace.CurrentCamera
+ local vp=(cam and cam.ViewportSize) or Vector2.new(1280,720)
  local celular=UIS.TouchEnabled==true and UIS.KeyboardEnabled~=true
- local bw=celular and math.min(500,vp.X-24) or 600
- local bh=celular and 368 or 330
+ local bw=math.min(celular and 300 or 320,math.max(220,vp.X-24))
+ local bh=math.min(760,math.max(540,vp.Y-24))
  painel.Size=UDim2.fromOffset(bw,bh)
- escala.Scale=math.min(1,(vp.Y-24)/bh,(vp.X-24)/bw)
- local fw=celular and 84 or 120
- local aw=celular and 112 or 138
- local cell=celular and 48 or 62
- abas.Size=UDim2.new(0,fw,1,-62)
- grade.Position=UDim2.fromOffset(fw+8,28)
- grade.Size=UDim2.new(1,-(fw+aw+24),1,-62)
+ escala.Scale=math.min(1,math.max(.1,(vp.Y-24)/bh),math.max(.1,(vp.X-24)/bw))
+ painel.AnchorPoint=Vector2.new(0,.5)
+ painel.Position=UDim2.new(0,12,.5,0)
+ -- Pastas acima, catalogo no centro e acoes abaixo: board vertical.
+ abas.Position=UDim2.fromOffset(0,28)
+ abas.Size=UDim2.new(1,0,0,96)
+ abas.ScrollBarThickness=3
+ local foldersLayout=abas:FindFirstChildOfClass("UIListLayout")
+ if foldersLayout then foldersLayout.VerticalAlignment=Enum.VerticalAlignment.Top end
+ grade.Position=UDim2.fromOffset(0,132)
+ grade.Size=UDim2.new(1,0,1,-304)
  local gridLayout=grade:FindFirstChildOfClass("UIGridLayout")
  if gridLayout then
-  gridLayout.CellSize=UDim2.fromOffset(celular and 52 or 50,celular and 52 or 50)
-  gridLayout.FillDirectionMaxCells=celular and 2 or 4
+  local count=bw<280 and 3 or 4
+  local cell=math.floor((bw-24-(count-1)*4)/count)
+  gridLayout.CellSize=UDim2.fromOffset(cell,cell)
+  gridLayout.FillDirectionMaxCells=count
  end
+ local side=math.min(62,math.floor((bw-28)/3))
  for i,item in ipairs(acoes) do
   local btn=btnAcao[item.chave]
-  btn.Size=UDim2.fromOffset(cell,cell)
-  btn.Position=UDim2.new(1,-aw+((i-1)%2)*(cell+6),0,50+math.floor((i-1)/2)*(cell+6))
+  btn.Size=UDim2.fromOffset(side,side)
+  btn.Position=UDim2.new(0,((i-1)%3)*(side+6),1,-164+math.floor((i-1)/3)*64)
   btn.TextSize=celular and 10 or 11
  end
-	-- mesmas medidas do Clima e do Fic (38 no celular, 46 no PC)
-	local lado = celular and 38 or 54
-	local marg = celular and 10 or 14
-	local topo = celular and 12 or 18
-	btnCam.Size=UDim2.fromOffset(lado,lado)
+ local lado=celular and 38 or 54
+ local marg=celular and 10 or 14
+ local topo=celular and 12 or 18
+ btnCam.Size=UDim2.fromOffset(lado,lado)
  btnCam.Position=UDim2.new(1,-marg,0,topo+3*(lado+10))
  btnCam.TextSize=celular and 11 or 13
  btnTkn.TextSize=celular and 11 or 13
- btnTkn.Size = UDim2.fromOffset(lado, lado)
-	btnTkn.Position = UDim2.new(1, -marg, 0, topo + 2 * (lado + 10))
-	local c = btnTkn:FindFirstChildOfClass("UICorner")
-	if c then c.CornerRadius = UDim.new(0, 8) end
+ btnTkn.Size=UDim2.fromOffset(lado,lado)
+ btnTkn.Position=UDim2.new(1,-marg,0,topo+2*(lado+10))
+ local c=btnTkn:FindFirstChildOfClass("UICorner")
+ if c then c.CornerRadius=UDim.new(0,8) end
 end
 
 task.spawn(function()
@@ -408,10 +413,10 @@ end)
 
 local btnLimpar=criar("TextButton",{Name="LimparMapa",Text="Limpar",Position=UDim2.new(1,-70,0,186),Size=UDim2.fromOffset(62,62),TextWrapped=true,BackgroundColor3=COR.card,TextColor3=COR.ruim,TextSize=12,Font=Enum.Font.GothamBold,BorderSizePixel=0,Visible=false},painel);canto(6,btnLimpar)
 local function ajustarLimpar()
- local mobile=UIS.TouchEnabled==true and UIS.KeyboardEnabled~=true
- local side=mobile and 48 or 62
+ local bw=painel.Size.X.Offset
+ local side=math.min(62,math.floor((bw-28)/3))
  btnLimpar.Size=UDim2.fromOffset(side,side)
- btnLimpar.Position=UDim2.new(1,-(mobile and 58 or 70),0,50+2*(side+6))
+ btnLimpar.Position=UDim2.new(0,2*(side+6),1,-100)
 end
 ajustarLimpar()
 if workspace.CurrentCamera then workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(ajustarLimpar) end
@@ -1248,7 +1253,7 @@ local function terminarArrasto(enviar)
 	end
 end
 
--- V3.2.3: plano estavel da V3.2.3, limite por gesto e clique sem deslocamento.
+-- V3.2.4: plano estavel da V3.2.4, limite por gesto e clique sem deslocamento.
 local LIMITE_ARRASTO=30 -- studs a partir do inicio; Alt remove somente este limite
 local function iniciarArrasto(m,x,y,pontoPego)
  local cam=workspace.CurrentCamera
@@ -1349,7 +1354,7 @@ end)
 --==============================================================
 -- CLIQUE NO MAPA
 --==============================================================
--- V3.2.3: touchpad exclusivo de pecas; o dedo nao precisa acompanhar a hitbox.
+-- V3.2.4: touchpad exclusivo de pecas; o dedo nao precisa acompanhar a hitbox.
 local function celularReal() return UIS.TouchEnabled==true and UIS.KeyboardEnabled~=true end
 local pad=criar("Frame",{Name="ControlePecaTouch",AnchorPoint=Vector2.new(0,.5),Position=UDim2.new(0,12,.5,0),Size=UDim2.fromOffset(178,216),BackgroundColor3=COR.painel,Visible=false,ZIndex=70},gui);canto(10,pad)
 criar("TextLabel",{Position=UDim2.fromOffset(8,4),Size=UDim2.new(1,-16,0,24),Text="Mover seleção",TextColor3=COR.ciano,TextSize=13,BackgroundTransparency=1,ZIndex=71},pad)
@@ -1574,7 +1579,7 @@ task.spawn(function()
 	end
 end)
 
--- V3.2.3: 1/2 escolhem aparencia, T inverte, Z gira 180 e F alterna luz.
+-- V3.2.4: 1/2 escolhem aparencia, T inverte, Z gira 180 e F alterna luz.
 
 --==============================================================
 -- BOTOES DO BOARD

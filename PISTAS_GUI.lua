@@ -1,4 +1,4 @@
--- Nexora V3.2.3 | LocalScript PistasGui em StarterPlayer > StarterPlayerScripts
+-- Nexora V3.2.4 | LocalScript PistasGui em StarterPlayer > StarterPlayerScripts
 -- O examinador usa uma copia LOCAL em WorldModel. Nenhuma rotacao e enviada ao servidor.
 local Players=game:GetService("Players")
 local UIS=game:GetService("UserInputService")
@@ -142,4 +142,4 @@ end)
 _G.Nexora_VerPista=abrir
 _G.Nexora_FecharPista=fechar
 script.Destroying:Connect(function() fechar();_G.Nexora_VerPista=nil;_G.Nexora_FecharPista=nil end)
-print("[Nexora] PistasGui V3.2.3 pronto")
+print("[Nexora] PistasGui V3.2.4 pronto")

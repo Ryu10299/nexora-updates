@@ -1,4 +1,4 @@
--- Nexora V3.2.3 - pacote completo
+-- Nexora V3.2.4 - pacote completo
 --[[
 TIPO: Script
 ONDE: ServerScriptService
@@ -144,7 +144,7 @@ local function normalizar(id)
 	return "rbxassetid://" .. num
 end
 
--- Catalogo V3.2.3: definicoes independentes das pecas colocadas no mapa.
+-- Catalogo V3.2.4: definicoes independentes das pecas colocadas no mapa.
 local function encontrarToken(p, id)
  if type(id)~="string" then return nil end
  for _,t in ipairs(boardDe(p).tokens) do if t.id==id then return t end end
