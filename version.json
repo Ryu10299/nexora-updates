@@ -1,9 +1,9 @@
 {
   "product": "Nexora Tabletop",
-  "version": "3.2.3",
+  "version": "3.2.4",
   "channel": "stable",
   "minimum_installer_version": "1.0.0",
-  "release_notes": "Atualização V3.2.3: correções nos sistemas gerais, revisão de código e inclusão dos sistemas de pistas de imagem e interface responsiva.",
+  "release_notes": "Nexora V3.2.4: board de tokens vertical e responsivo; nevoa forte restaurada com barras dinamicas de Densidade e Forca para clima normal e Lua de Sangue.",
   "files": [
     {
       "name": "CAM_GUI",
