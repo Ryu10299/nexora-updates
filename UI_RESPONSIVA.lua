@@ -1,15 +1,18 @@
--- Nexora V3.2.5 | LocalScript UIResponsiva em StarterPlayer > StarterPlayerScripts
+-- Nexora V3.2.6 | LocalScript UIResponsiva em StarterPlayer > StarterPlayerScripts
 -- Estilo quadrado de cantos arredondados; controles externos nunca cobrem boards.
 local Players=game:GetService("Players")
 local Run=game:GetService("RunService")
 local pg=Players.LocalPlayer:WaitForChild("PlayerGui")
 local boards={Menu=true,Board=true,BoardIni=true,BoardCam=true,BoardClima=true,Painel=true,
  ExaminadorPista=true,BoardCentral=true,AdicionarTipo=true,ConfirmarLimparMapa=true,
- GuideOverlay=true,TelaElemento=true,TelaEntrada=true}
+ GuideOverlay=true,TelaElemento=true,TelaEntrada=true,ModalIni=true,CadastroToken=true,EscolhaAdicionar=true}
+local modals={ExaminadorPista=true,ConfirmarLimparMapa=true,GuideOverlay=true,
+ TelaElemento=true,TelaEntrada=true,ModalIni=true,CadastroToken=true,EscolhaAdicionar=true}
 local outside={BotaoClima=true,BotaoFic=true,BotaoTkn=true,BotaoCam=true,BotaoIni=true,
  Guide=true,GuideBotao=true,Alca1=true,Alca2=true,Alca3=true,Alca4=true,BolinhaRedim1=true,BolinhaRedim2=true,BolinhaRedim3=true,BolinhaRedim4=true}
 local watched={}
 local saved={}
+local padLayout={}
 local function nosso(o)
  local g=o:FindFirstAncestorOfClass("ScreenGui")
  return g and (g.Name:match("^Nexora") or g.Name=="ClimaInterface" or g.Name=="OrdemEntradaGui")
@@ -69,6 +72,21 @@ local function visible(o)
  end
  return true
 end
+_G.Nexora_SobreInterface=function(x,y)
+ local ok,objects=pcall(function() return pg:GetGuiObjectsAtPosition(x,y) end)
+ if not ok then return false end
+ for _,o in ipairs(objects) do
+  if visible(o) then
+   if o:IsA("GuiButton") or o:IsA("TextBox") then return true end
+   local current=o
+   while current and current~=pg do
+    if nosso(current) and boards[current.Name] then return true end
+    current=current.Parent
+   end
+  end
+ end
+ return false
+end
 local function intersection(a,b)
  local ap,as=a.AbsolutePosition,a.AbsoluteSize
  local bp,bs=b.AbsolutePosition,b.AbsoluteSize
@@ -85,7 +103,9 @@ Run:BindToRenderStep("NexoraUIComposicao",Enum.RenderPriority.Last.Value+10,func
    if o.AbsoluteSize.X>=vp.X*.82 and o.AbsoluteSize.Y>=vp.Y*.78 then full=true end
   end
  end
- _G.Nexora_UIBloqueada=#active>0
+ local modalAberto=false
+ for _,o in ipairs(active) do if modals[o.Name] then modalAberto=true end end
+ _G.Nexora_UIBloqueada=modalAberto
  for _,o in ipairs(pg:GetDescendants()) do
   if o:IsA("GuiObject") and nosso(o) then
    local isExternal=outside[o.Name] or o.Name=="CamRapida" or o.Name=="MoverCameraTouch" or o.Name=="ControlesTokenMobile" or o.Name=="ControlePecaTouch"
@@ -98,6 +118,22 @@ Run:BindToRenderStep("NexoraUIComposicao",Enum.RenderPriority.Last.Value+10,func
     for _,b in ipairs(active) do if o==b or b:IsDescendantOf(o) then isExternal=false;break end end
    end
    if isExternal then
+    if o.Name=="ControlePecaTouch" or o.Name=="MoverCameraTouch" then
+     if #active>0 and not full and not modalAberto then
+      local edge=12
+      for _,b in ipairs(active) do edge=math.max(edge,b.AbsolutePosition.X+b.AbsoluteSize.X) end
+      local room=vp.X-edge-24
+      if room>=64 then
+       if not padLayout[o] then padLayout[o]={anchor=o.AnchorPoint,position=o.Position} end
+       o.AnchorPoint=Vector2.new(1,.5);o.Position=UDim2.new(1,-12,.5,0)
+       local sc=o:FindFirstChildOfClass("UIScale")
+       if not sc then sc=Instance.new("UIScale");sc.Parent=o end
+       sc.Scale=math.min(1,room/math.max(1,o.Size.X.Offset),(vp.Y-24)/math.max(1,o.Size.Y.Offset))
+      end
+     elseif padLayout[o] then
+      o.AnchorPoint=padLayout[o].anchor;o.Position=padLayout[o].position;padLayout[o]=nil
+     end
+    end
     local hide=full
     for _,b in ipairs(active) do
      if o~=b and not o:IsDescendantOf(b) and intersection(o,b) then hide=true end
@@ -120,4 +156,5 @@ script.Destroying:Connect(function()
  for o,v in pairs(saved) do if o.Parent then o.Visible=v end end
  _G.Nexora_UIBloqueada=false
  _G.Nexora_FecharBoards=nil
+ _G.Nexora_SobreInterface=nil
 end)

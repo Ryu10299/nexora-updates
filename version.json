@@ -1,9 +1,9 @@
 {
   "product": "Nexora Tabletop",
-  "version": "3.2.5",
+  "version": "3.2.6",
   "channel": "stable",
   "minimum_installer_version": "1.0.0",
-  "release_notes": "Nexora V3.2.5: exclusao de modelos e pistas no catalogo, pastas sem neon, pistas de imagem transparentes, board esquerdo adaptado, Lua de Sangue ativa nevoa com barras dinamicas, camera e botoes refinados para PC e celular.",
+  "release_notes": "Nexora V3.2.6: boards nao travam movimento nem camera no mapa; Tkn com pastas a esquerda e catalogo/opcoes a direita; modal de criacao de inimigos preservado e erros visiveis.",
   "files": [
     {
       "name": "CAM_GUI",

@@ -1,4 +1,4 @@
--- Nexora V3.2.5 | LocalScript: CamGui em StarterPlayer > StarterPlayerScripts
+-- Nexora V3.2.6 | LocalScript: CamGui em StarterPlayer > StarterPlayerScripts
 -- Barra rapida pequena ao lado de Guide; board CAM com Balancar e Zoom.
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
@@ -40,7 +40,7 @@ local status=make("TextLabel",{Position=UDim2.fromOffset(12,268),Size=UDim2.new(
 local rapida=make("Frame",{Name="CamRapida",AnchorPoint=Vector2.new(0,1),Position=UDim2.new(0,94,1,-14),Size=UDim2.fromOffset(244,32),BackgroundColor3=C.bg,BackgroundTransparency=0.06,BorderSizePixel=0,Visible=false},gui)
 make("UICorner",{CornerRadius=UDim.new(0,10)},rapida)
 make("UIStroke",{Color=C.cyan,Thickness=1,Transparency=.35},rapida)
-local lblVel=make("TextLabel",{Position=UDim2.fromOffset(4,0),Size=UDim2.fromOffset(58,32),Text="V3.2.5 Z70",TextColor3=C.cyan,TextSize=10,Font=Enum.Font.GothamBold,BackgroundTransparency=1,TextWrapped=true},rapida)
+local lblVel=make("TextLabel",{Position=UDim2.fromOffset(4,0),Size=UDim2.fromOffset(58,32),Text="V3.2.6 Z70",TextColor3=C.cyan,TextSize=10,Font=Enum.Font.GothamBold,BackgroundTransparency=1,TextWrapped=true},rapida)
 
 --==============================================================
 -- ESTADO
@@ -206,7 +206,10 @@ ligarCameraLayout()
 local cameraChanged=workspace:GetPropertyChangedSignal("CurrentCamera"):Connect(ligarCameraLayout)
 UIS.InputBegan:Connect(function(input,processed)
  if _G.Nexora_PistaAberta or _G.Nexora_UIBloqueada or _G.Nexora_MovendoPeca then return end
- if not controlador() or processed or UIS:GetFocusedTextBox() then return end
+ if not controlador() or UIS:GetFocusedTextBox() then return end
+ local pointer=input.UserInputType~=Enum.UserInputType.Keyboard
+ if pointer and (processed or (_G.Nexora_SobreInterface and _G.Nexora_SobreInterface(input.Position.X,input.Position.Y))) then return end
+ if not pointer and processed then return end
  if input.UserInputType==Enum.UserInputType.Keyboard then
   if input.KeyCode==Enum.KeyCode.Escape then if state.modo=="lider" then invoke("seguir",false) else invoke("livre") end;return end
   if input.KeyCode==Enum.KeyCode.P then roll=0;return end
@@ -228,11 +231,12 @@ UIS.InputEnded:Connect(function(input)
  if moveKey then touchMove[moveKey]=nil;moveInputs[input]=nil end
 end)
 UIS.InputChanged:Connect(function(input,processed)
- -- Slider works while its board is open (UIBloqueada pauses navigation only).
+ -- Gestos iniciados no board nao capturam o mapa; sliders mantem o proprio toque.
  if arrastandoBarra and ((toqueBarra and input==toqueBarra) or (not toqueBarra and input.UserInputType==Enum.UserInputType.MouseMovement)) then definirBarra(input.Position.X);return end
  if _G.Nexora_PistaAberta or _G.Nexora_UIBloqueada or _G.Nexora_MovendoPeca then return end
  if not controlador() or UIS:GetFocusedTextBox() then return end
  if input.UserInputType==Enum.UserInputType.MouseWheel then
+  if processed or (_G.Nexora_SobreInterface and _G.Nexora_SobreInterface(input.Position.X,input.Position.Y)) then return end
   local ctrl=UIS:IsKeyDown(Enum.KeyCode.LeftControl) or UIS:IsKeyDown(Enum.KeyCode.RightControl)
   if ctrl then zoomDelta(input.Position.Z) else velocidadeDelta(input.Position.Z) end
  elseif input.UserInputType==Enum.UserInputType.MouseMovement and mouseLook then
@@ -272,6 +276,7 @@ Run:BindToRenderStep("NexoraCamera",Enum.RenderPriority.Camera.Value+1,function(
  end
  if _G.Nexora_PistaAberta or _G.Nexora_UIBloqueada or _G.Nexora_MovendoPeca then
   keys={};touchMove={};moveInputs={};mouseLook=false;lookTouch=nil;touchLast=nil
+  if saved and not _G.Nexora_PistaAberta then UIS.MouseBehavior=saved.mouse;UIS.MouseIconEnabled=saved.icon end
   return
  end
  local function down(k) return keys[Enum.KeyCode[k]] or touchMove[k] end
@@ -297,6 +302,6 @@ end)
 p.CharacterAdded:Connect(function() if state.modo=="normal" then terminar() end end)
 p:GetAttributeChangedSignal("NexoraPapel"):Connect(function() invoke("dados") end)
 invoke("dados")
-print("[Nexora] CamGui V3.2.5 pronto")
+print("[Nexora] CamGui V3.2.6 pronto")
 
 script.Destroying:Connect(function() if camLayoutConn then camLayoutConn:Disconnect() end;if cameraChanged then cameraChanged:Disconnect() end;terminar();Run:UnbindFromRenderStep("NexoraCamera");_G.Nexora_CamClique=nil;_G.Nexora_CamFechar=nil end)

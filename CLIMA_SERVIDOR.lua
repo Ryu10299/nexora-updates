@@ -1,4 +1,4 @@
--- Nexora V3.2.5 - pacote completo
+-- Nexora V3.2.6 - pacote completo
 --[[
 TIPO: Script
 ONDE: ServerScriptService
@@ -56,7 +56,7 @@ end
 local atmosfera = garantir("AtmosferaClima", "Atmosphere")
 local correcao = garantir("CorClima", "ColorCorrectionEffect")
 
-local DENSIDADE_NEVOA = 0.68 -- V3.2.5: nevoa mais forte nas cenas normais
+local DENSIDADE_NEVOA = 0.68 -- V3.2.6: nevoa mais forte nas cenas normais
 local DENSIDADE_NEVOA_SANGUE = 0.82
 local OFFSET_NEVOA = 0      -- pedido: offset 0 em toda cena
 local HAZE_NEVOA = 2.8     -- pedido: Haze reforcado nas cenas normais
@@ -324,7 +324,7 @@ local function escreverNevoa(n)
 end
 
 --==============================================================
--- V3.2.5: uma unica atmosfera, sem resets entre Lua de Sangue e nevoa.
+-- V3.2.6: uma unica atmosfera, sem resets entre Lua de Sangue e nevoa.
 --==============================================================
 local ajustesNevoa={normal={densidade=.68,forca=2.8},sangue={densidade=.82,forca=10}}
 local ultimoAjuste={}
@@ -460,4 +460,4 @@ Players.PlayerAdded:Connect(function(p)
 end)
 -- A flag e a atmosfera comecam ambas desligadas, antes de qualquer pedido.
 escrever(atualCena);escreverNevoa(atualNevoa)
-print("[ClimaServer] V3.2.5 pronto; nevoa inicial OFF")
+print("[ClimaServer] V3.2.6 pronto; nevoa inicial OFF")

@@ -1,4 +1,4 @@
--- Nexora V3.2.5: ponte de compatibilidade (opcional).
+-- Nexora V3.2.6: ponte de compatibilidade (opcional).
 -- TIPO: ModuleScript | ONDE: ReplicatedStorage | NOME: TurnoRegras
 local R=require(script.Parent:WaitForChild("FichaRegras"))
 return {novo=R.turnoNovo,achar=R.turnoAchar,entrar=R.turnoEntrar,avancar=R.turnoAvancar,

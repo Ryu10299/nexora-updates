@@ -1,4 +1,4 @@
--- Nexora V3.2.5 - pacote completo
+-- Nexora V3.2.6 - pacote completo
 --[[
 TIPO: LocalScript
 ONDE: StarterPlayer > StarterPlayerScripts
@@ -215,7 +215,7 @@ criar("TextLabel", {
 	Position = UDim2.fromOffset(2, 0),
 	Size = UDim2.fromOffset(80, 20),
 	BackgroundTransparency = 1,
-	Text = "TOKENS",
+	Text = "PASTAS",
 	TextColor3 = COR.ciano,
 	TextSize = 13,
 	Font = Enum.Font.GothamBold,
@@ -353,47 +353,50 @@ criar("UIStroke", { Color = COR.ciano, Thickness = 2, Transparency = 0.25 }, btn
 local btnCam=criar("TextButton",{Name="BotaoCam",AnchorPoint=Vector2.new(1,0),Text="Cam",Size=UDim2.fromOffset(54,54),BackgroundColor3=COR.painel,TextColor3=COR.branco,TextSize=13,Font=Enum.Font.GothamBold,BorderSizePixel=0,ZIndex=10,Visible=false},gui)
 canto(8,btnCam);criar("UIStroke",{Color=COR.ciano,Thickness=2,Transparency=.25},btnCam)
 btnCam.Activated:Connect(function()
- if _G.Nexora_CamClique then _G.Nexora_CamClique() else warn("[Nexora] Instale CamGui e CamServer da V3.2.5.") end
+ if _G.Nexora_CamClique then _G.Nexora_CamClique() else warn("[Nexora] Instale CamGui e CamServer da V3.2.6.") end
 end)
+local tituloOpcoes=criar("TextLabel",{Name="TituloOpcoes",Text="Opções",BackgroundTransparency=1,TextColor3=COR.branco,TextSize=12,Font=Enum.Font.GothamMedium,TextXAlignment=Enum.TextXAlignment.Left},painel)
 local function ajustarTamanhos()
  local cam=workspace.CurrentCamera
  local vp=(cam and cam.ViewportSize) or Vector2.new(1280,720)
  local celular=UIS.TouchEnabled==true and UIS.KeyboardEnabled~=true
- local bw=math.min(celular and 300 or 320,math.max(220,vp.X-24))
+ local bw=math.min(celular and 320 or 520,math.max(240,vp.X-24))
  local bh=math.min(760,math.max(328,vp.Y-24))
  painel.Size=UDim2.fromOffset(bw,bh)
  escala.Scale=math.min(1,math.max(.1,(vp.Y-24)/bh),math.max(.1,(vp.X-24)/bw))
+ if celular and vp.X<600 then escala.Scale=math.min(escala.Scale,(vp.X*.58)/bw) end
  painel.AnchorPoint=Vector2.new(0,.5)
  painel.Position=UDim2.new(0,12,.5,0)
- -- Pastas acima, catalogo no centro e acoes abaixo: board vertical.
+ -- Coluna esquerda permanente de pastas; catalogo e opcoes a direita.
  local baixo=bh<480
- local pastaH=baixo and 64 or 96
- local actionSide=baixo and 44 or 62
+ local folderW=celular and 92 or 128
+ local rightX=folderW+8
+ local rightW=bw-16-rightX
+ local actionSide=math.min(baixo and 40 or 56,math.floor((rightW-8)/3))
  local actionsH=2*actionSide+8
- local footerH=32
- local actionTop=bh-16-footerH-8-actionsH
+ local actionTop=bh-16-32-8-actionsH
  abas.Position=UDim2.fromOffset(0,28)
- abas.Size=UDim2.new(1,0,0,pastaH)
+ abas.Size=UDim2.new(0,folderW,1,-68)
  abas.ScrollBarThickness=3
  local foldersLayout=abas:FindFirstChildOfClass("UIListLayout")
  if foldersLayout then foldersLayout.VerticalAlignment=Enum.VerticalAlignment.Top end
- local gridTop=28+pastaH+8
- grade.Position=UDim2.fromOffset(0,gridTop)
- grade.Size=UDim2.new(1,0,0,math.max(56,actionTop-gridTop-8))
+ grade.Position=UDim2.fromOffset(rightX,28)
+ grade.Size=UDim2.fromOffset(rightW,math.max(40,actionTop-60))
  local gridLayout=grade:FindFirstChildOfClass("UIGridLayout")
  if gridLayout then
-  local count=bw<280 and 3 or 4
-  local cell=math.floor((bw-24-(count-1)*4)/count)
+  local count=rightW<200 and 2 or 3
+  local cell=math.floor((rightW-12-(count-1)*4)/count)
   gridLayout.CellSize=UDim2.fromOffset(cell,cell)
   gridLayout.FillDirectionMaxCells=count
  end
- local side=math.min(actionSide,math.floor((bw-28)/3))
- local gap=8
- local start=math.max(0,(bw-16-(3*side+2*gap))/2)
+ tituloOpcoes.Position=UDim2.fromOffset(rightX,actionTop-22)
+ tituloOpcoes.Size=UDim2.fromOffset(rightW,18)
+ btnCriar.Size=UDim2.fromOffset(rightW,32)
+ local start=rightX+math.max(0,(rightW-(3*actionSide+8))/2)
  for i,item in ipairs(acoes) do
   local btn=btnAcao[item.chave]
-  btn.Size=UDim2.fromOffset(side,side)
-  btn.Position=UDim2.fromOffset(start+((i-1)%3)*(side+gap),actionTop+math.floor((i-1)/3)*(side+gap))
+  btn.Size=UDim2.fromOffset(actionSide,actionSide)
+  btn.Position=UDim2.fromOffset(start+((i-1)%3)*(actionSide+4),actionTop+math.floor((i-1)/3)*(actionSide+8))
   btn.TextSize=celular and 10 or 11
  end
  local lado=celular and 38 or 54
@@ -424,11 +427,13 @@ local btnLimpar=criar("TextButton",{Name="LimparMapa",Text="Limpar",Position=UDi
 local function ajustarLimpar()
  local bw=painel.Size.X.Offset
  local bh=painel.Size.Y.Offset
- local side=math.min(bh<480 and 44 or 62,math.floor((bw-28)/3))
- local start=math.max(0,(bw-16-(3*side+16))/2)
+ local rightX=abas.Size.X.Offset+8
+ local rightW=bw-16-rightX
+ local side=math.min(bh<480 and 40 or 56,math.floor((rightW-8)/3))
+ local start=rightX+math.max(0,(rightW-(3*side+8))/2)
  local actionTop=bh-16-32-8-(2*side+8)
  btnLimpar.Size=UDim2.fromOffset(side,side)
- btnLimpar.Position=UDim2.fromOffset(start+2*(side+8),actionTop+side+8)
+ btnLimpar.Position=UDim2.fromOffset(start+2*(side+4),actionTop+side+8)
 end
 ajustarLimpar()
 if workspace.CurrentCamera then workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(ajustarLimpar) end
@@ -1203,6 +1208,7 @@ pontoSolta=function(x,y)
 end
 
 local function sobreInterface(x,y)
+ if _G.Nexora_SobreInterface and _G.Nexora_SobreInterface(x,y) then return true end
  local ok,lista=pcall(function() return playerGui:GetGuiObjectsAtPosition(x,y) end)
  if not ok then return false end
  for _,o in ipairs(lista) do
@@ -1285,7 +1291,7 @@ local function terminarArrasto(enviar)
 	end
 end
 
--- V3.2.5: plano estavel da V3.2.5, limite por gesto e clique sem deslocamento.
+-- V3.2.6: plano estavel da V3.2.6, limite por gesto e clique sem deslocamento.
 local LIMITE_ARRASTO=30 -- studs a partir do inicio; Alt remove somente este limite
 local function iniciarArrasto(m,x,y,pontoPego)
  local cam=workspace.CurrentCamera
@@ -1372,7 +1378,7 @@ RunService.RenderStepped:Connect(function()
  local m=selecionada
  local mobile=UIS.TouchEnabled==true and UIS.KeyboardEnabled~=true
  local selected=m and m.Parent and m:GetAttribute("SelecionadorId")==player.UserId and souDono(m)
- touchBar.Visible=mobile and selected and not guideOverlay and not formulario and not painel.Visible and not _G.Nexora_UIBloqueada or false
+ touchBar.Visible=mobile and selected and not guideOverlay and not formulario and not _G.Nexora_UIBloqueada or false
  if selected then
   local image=m:GetAttribute("Tipo")=="img"
   for _,n in ipairs({"1","2","T"}) do touchBtns[n].Visible=image end
@@ -1386,7 +1392,7 @@ end)
 --==============================================================
 -- CLIQUE NO MAPA
 --==============================================================
--- V3.2.5: touchpad exclusivo de pecas; o dedo nao precisa acompanhar a hitbox.
+-- V3.2.6: touchpad exclusivo de pecas; o dedo nao precisa acompanhar a hitbox.
 local function celularReal() return UIS.TouchEnabled==true and UIS.KeyboardEnabled~=true end
 local pad=criar("Frame",{Name="ControlePecaTouch",AnchorPoint=Vector2.new(0,.5),Position=UDim2.new(0,12,.5,0),Size=UDim2.fromOffset(178,216),BackgroundColor3=COR.painel,Visible=false,ZIndex=70},gui);canto(10,pad)
 criar("TextLabel",{Position=UDim2.fromOffset(8,4),Size=UDim2.new(1,-16,0,24),Text="Mover seleção",TextColor3=COR.ciano,TextSize=13,BackgroundTransparency=1,ZIndex=71},pad)
@@ -1435,12 +1441,12 @@ RunService.RenderStepped:Connect(function()
  local m=selecionada
  if m and (not m.Parent or not visivel(m) or not souDono(m,true)) then selecionada=nil;m=nil end
  if arrastando and arrastando.m:GetAttribute("Travado")==true then terminarArrasto(false) end
- local blocked=painel.Visible or formulario~=nil or guideOverlay~=nil or _G.Nexora_PistaAberta or _G.Nexora_UIBloqueada
+ local blocked=formulario~=nil or guideOverlay~=nil or _G.Nexora_PistaAberta or _G.Nexora_UIBloqueada
  pad.Visible=celularReal() and m~=nil and m:GetAttribute("Travado")~=true and not blocked
  examinarPad.Visible=m~=nil and m:GetAttribute("Pista")==true
  _G.Nexora_TokenSelecionado=celularReal() and m~=nil
  _G.Nexora_MovendoPeca=arrastando~=nil and arrastando.pad==true
- if blocked and arrastando and arrastando.pad then terminarArrasto(false) end
+ if blocked and arrastando then terminarArrasto(false) end
  pintarAcoes()
  local cam=workspace.CurrentCamera
  if cam then
@@ -1451,7 +1457,7 @@ RunService.RenderStepped:Connect(function()
 end)
 
 UIS.InputBegan:Connect(function(input, processado)
- if _G.Nexora_PistaAberta then return end
+ if _G.Nexora_PistaAberta or _G.Nexora_UIBloqueada then return end
 	local tipo = input.UserInputType
  if tipo==Enum.UserInputType.Keyboard then
   if processado or guideOverlay or formulario or UIS:GetFocusedTextBox() then return end
@@ -1611,7 +1617,7 @@ task.spawn(function()
 	end
 end)
 
--- V3.2.5: 1/2 escolhem aparencia, T inverte, Z gira 180 e F alterna luz.
+-- V3.2.6: 1/2 escolhem aparencia, T inverte, Z gira 180 e F alterna luz.
 
 --==============================================================
 -- BOTOES DO BOARD

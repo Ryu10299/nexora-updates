@@ -1,4 +1,4 @@
--- Nexora Tabletop V3.2.5
+-- Nexora Tabletop V3.2.6
 -- TIPO: LocalScript | ONDE: StarterPlayer > StarterPlayerScripts | NOME: InimigoGui
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
@@ -13,7 +13,7 @@ local rem=RS:WaitForChild("OrdemRemotes",25)
 if not rem then warn("[Nexora] InimigoGui: FichaServer indisponivel.");return end
 local get=rem:WaitForChild("InimigosDados",10)
 local control=rem:WaitForChild("InimigosControl",10)
-if not get or not get:IsA("RemoteFunction") or not control or not control:IsA("RemoteFunction") then warn("[Nexora] InimigoGui: atualize FichaServer para V3.2.5.");return end
+if not get or not get:IsA("RemoteFunction") or not control or not control:IsA("RemoteFunction") then warn("[Nexora] InimigoGui: atualize FichaServer para V3.2.6.");return end
 local C={bg=Color3.fromRGB(8,11,22),panel=Color3.fromRGB(13,19,34),card=Color3.fromRGB(23,33,58),cyan=Color3.fromRGB(0,224,255),white=Color3.fromRGB(232,240,255),red=Color3.fromRGB(255,84,112)}
 local function make(cl,props,parent)
  local o=Instance.new(cl)
@@ -35,18 +35,23 @@ make("TextLabel",{Position=UDim2.fromOffset(12,6),Size=UDim2.new(1,-50,0,28),Tex
 local data={pastas={},inimigos={}}
 local selected=nil
 local modal=nil
+local modalStatus=nil
+local busy=false
 local refresh=function() end
 local abrir=function() end
-local function fecharModal() if modal then modal:Destroy() end;modal=nil end
+local function fecharModal() if modal then modal:Destroy() end;modal=nil;modalStatus=nil end
 local status=make("TextLabel",{Position=UDim2.new(0,12,1,-27),Size=UDim2.new(1,-24,0,20),Text="",TextSize=11,TextColor3=C.red,BackgroundTransparency=1,TextWrapped=true},board)
 local list=make("ScrollingFrame",{Name="ListaInimigos",Position=UDim2.fromOffset(164,84),Size=UDim2.new(1,-176,1,-116),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,ScrollBarThickness=4,BackgroundTransparency=1,BorderSizePixel=0},board)
 make("UIListLayout",{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder},list)
 local folders=make("ScrollingFrame",{Name="PastasInimigos",Position=UDim2.fromOffset(12,84),Size=UDim2.new(0,142,1,-116),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,ScrollBarThickness=3,BackgroundTransparency=1,BorderSizePixel=0},board)
 make("UIListLayout",{Padding=UDim.new(0,5),SortOrder=Enum.SortOrder.LayoutOrder},folders)
 local function invoke(action,t)
+ if busy then return nil end
+ busy=true
  local ok,d=pcall(function() return control:InvokeServer(action,t) end)
- if not ok or type(d)~="table" then status.Text="Falha de comunicacao com o servidor.";return nil end
- if d.erro then status.Text=d.erro;return nil end
+ busy=false
+ if not ok or type(d)~="table" then status.Text="Falha de comunicacao com o servidor.";if modalStatus then modalStatus.Text=status.Text end;return nil end
+ if d.erro then status.Text=d.erro;if modalStatus then modalStatus.Text=d.erro end;return nil end
  data=d;status.Text="";refresh();return d
 end
 local function modalBox(titulo,h)
@@ -56,6 +61,7 @@ local function modalBox(titulo,h)
  make("UISizeConstraint",{MaxSize=Vector2.new(380,h)},box)
  make("TextLabel",{Position=UDim2.fromOffset(12,7),Size=UDim2.new(1,-55,0,28),Text=titulo,TextSize=15,TextColor3=C.cyan,Font=Enum.Font.GothamBold,BackgroundTransparency=1,ZIndex=72},box)
  btn(box,"X",UDim2.new(1,-36,0,7),UDim2.fromOffset(28,28),fecharModal,72)
+ modalStatus=make("TextLabel",{Name="ErroInimigo",Position=UDim2.new(0,12,1,-104),Size=UDim2.new(1,-24,0,38),Text="",TextWrapped=true,TextSize=11,TextColor3=C.red,BackgroundTransparency=1,ZIndex=73},box)
  return box
 end
 local function textfield(parent,name,y,text)
@@ -66,7 +72,7 @@ local function pastaDialog(folder)
  local box=modalBox(folder and "Editar pasta" or "Criar pasta",390)
  local field=textfield(box,"Nome da pasta",42,folder and folder.nome or "")
  local color=folder and folder.cor or "Vermelho"
- local colorList=make("ScrollingFrame",{Position=UDim2.fromOffset(12,100),Size=UDim2.new(1,-24,1,-170),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,ScrollBarThickness=3,BackgroundTransparency=1,BorderSizePixel=0,ZIndex=72},box)
+ local colorList=make("ScrollingFrame",{Position=UDim2.fromOffset(12,100),Size=UDim2.new(1,-24,1,-210),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,ScrollBarThickness=3,BackgroundTransparency=1,BorderSizePixel=0,ZIndex=72},box)
  make("UIGridLayout",{CellSize=UDim2.new(.5,-5,0,30),CellPadding=UDim2.fromOffset(6,6),SortOrder=Enum.SortOrder.LayoutOrder},colorList)
  local buttons={}
  local function paint()
@@ -90,17 +96,19 @@ local function pastaDialog(folder)
  end
 end
 local function criarInimigo()
- local box=modalBox("Criar inimigo",230)
+ local box=modalBox("Criar inimigo",284)
  local nome=textfield(box,"Nome do inimigo",42,"")
  local foto=textfield(box,"ID da foto",102,"")
  btn(box,"Criar inimigo",UDim2.new(0,12,1,-38),UDim2.new(1,-24,0,30),function()
-  local d=invoke("criar",{nome=nome.Text,foto=foto.Text,pasta=selected})
+  local clean=nome.Text:match("^%s*(.-)%s*$")
+  if clean=="" then modalStatus.Text="Informe o nome do inimigo.";return end
+  local d=invoke("criar",{nome=clean,foto=foto.Text,pasta=selected})
   if d then fecharModal() end
  end,72)
 end
 local function opcoes(entry)
  local box=modalBox(entry.nome,410)
- local sc=make("ScrollingFrame",{Position=UDim2.fromOffset(12,42),Size=UDim2.new(1,-24,1,-90),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,ScrollBarThickness=3,BackgroundTransparency=1,BorderSizePixel=0,ZIndex=72},box)
+ local sc=make("ScrollingFrame",{Position=UDim2.fromOffset(12,42),Size=UDim2.new(1,-24,1,-140),CanvasSize=UDim2.fromOffset(0,0),AutomaticCanvasSize=Enum.AutomaticSize.Y,ScrollBarThickness=3,BackgroundTransparency=1,BorderSizePixel=0,ZIndex=72},box)
  make("UIListLayout",{Padding=UDim.new(0,5),SortOrder=Enum.SortOrder.LayoutOrder},sc)
  local i=0
  local function option(label,fn,red)
