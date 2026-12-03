@@ -1,4 +1,4 @@
--- Nexora V3.2.6 | LocalScript PistasGui em StarterPlayer > StarterPlayerScripts
+-- Nexora V3.2.7 | LocalScript PistasGui em StarterPlayer > StarterPlayerScripts
 -- O examinador usa uma copia LOCAL em WorldModel. Nenhuma rotacao e enviada ao servidor.
 local Players=game:GetService("Players")
 local UIS=game:GetService("UserInputService")
@@ -59,6 +59,33 @@ local function button(parent,name,text,x,w,fn)
  local b=make("TextButton",{Name=name,Position=UDim2.new(x,0,1,-44),Size=UDim2.new(w,-4,0,32),Text=text,TextSize=12,TextColor3=Color3.fromRGB(235,243,255),BackgroundColor3=Color3.fromRGB(24,34,60),Font=Enum.Font.GothamBold,BorderSizePixel=0,ZIndex=905},parent)
  make("UICorner",{CornerRadius=UDim.new(0,7)},b);b.Activated:Connect(fn);return b
 end
+local function prepararFacesPista(clone)
+ for _,face in ipairs(clone:GetDescendants()) do
+  if face:IsA("Decal") or face:IsA("Texture") then
+   local original=face.Texture
+   if type(original)=="string" and original~="" then
+    task.spawn(function()
+     local loaded=false
+     local ok=pcall(function() CP:PreloadAsync({face},function(_,status) if status==Enum.AssetFetchStatus.Success then loaded=true end end) end)
+     if not face.Parent then return end
+     if not ok or not loaded then
+      local num=original:match("(%d+)")
+      if num then
+       local fallback="rbxthumb://type=Asset&id="..num.."&w=420&h=420"
+       local probe=Instance.new("ImageLabel");probe.Image=fallback
+       local preview=false
+       pcall(function() CP:PreloadAsync({probe},function(_,status) if status==Enum.AssetFetchStatus.Success then preview=true end end) end)
+       probe:Destroy()
+       if face.Parent and preview then face.Texture=fallback end
+      end
+      warn("[Nexora] Face da pista nao carregou diretamente: "..original..". Verifique permissoes/moderacao; miniatura e apenas contingencia.")
+     end
+    end)
+   end
+  end
+ end
+end
+
 local function abrir(m)
  if typeof(m)~="Instance" or not m:IsA("Model") or m:GetAttribute("Pista")~=true then return false end
  local placed=workspace:FindFirstChild("OrdemPecas")
@@ -81,6 +108,7 @@ local function abrir(m)
  viewport=make("ViewportFrame",{Name="PistaViewport",Position=UDim2.fromOffset(10,46),Size=UDim2.new(1,-20,1,-104),BackgroundColor3=Color3.fromRGB(12,17,28),BorderSizePixel=0,Ambient=Color3.fromRGB(175,185,210),LightColor=Color3.fromRGB(255,244,225),LightDirection=Vector3.new(-1,-1,-.6),Active=true,ZIndex=903},box)
  local world=make("WorldModel",{Name="PistaMundoLocal"},viewport)
  model=source:Clone()
+ prepararFacesPista(model)
  if model:IsA("BasePart") then local wrap=Instance.new("Model");model.Parent=wrap;wrap.PrimaryPart=model;model=wrap end
  for _,o in ipairs(model:GetDescendants()) do
   if o:IsA("LuaSourceContainer") or o:IsA("ClickDetector") or o:IsA("ProximityPrompt") or o:IsA("Sound") then o:Destroy()
@@ -142,4 +170,4 @@ end)
 _G.Nexora_VerPista=abrir
 _G.Nexora_FecharPista=fechar
 script.Destroying:Connect(function() fechar();_G.Nexora_VerPista=nil;_G.Nexora_FecharPista=nil end)
-print("[Nexora] PistasGui V3.2.6 pronto")
+print("[Nexora] PistasGui V3.2.7 pronto")

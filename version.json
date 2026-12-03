@@ -1,9 +1,9 @@
 {
   "product": "Nexora Tabletop",
-  "version": "3.2.6",
+  "version": "3.2.7",
   "channel": "stable",
   "minimum_installer_version": "1.0.0",
-  "release_notes": "Nexora V3.2.6: boards nao travam movimento nem camera no mapa; Tkn com pastas a esquerda e catalogo/opcoes a direita; modal de criacao de inimigos preservado e erros visiveis.",
+  "release_notes": "V3.2.7: Tkn reduzido, Redimensionar dedicado e alcas acessiveis, salvamento confirmado/retries/encerramento, Tarde mais escura, pistas com resolucao de adesivos e texturas.",
   "files": [
     {
       "name": "CAM_GUI",

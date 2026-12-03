@@ -1,4 +1,4 @@
--- Nexora V3.2.6 | LocalScript UIResponsiva em StarterPlayer > StarterPlayerScripts
+-- Nexora V3.2.7 | LocalScript UIResponsiva em StarterPlayer > StarterPlayerScripts
 -- Estilo quadrado de cantos arredondados; controles externos nunca cobrem boards.
 local Players=game:GetService("Players")
 local Run=game:GetService("RunService")
@@ -134,11 +134,12 @@ Run:BindToRenderStep("NexoraUIComposicao",Enum.RenderPriority.Last.Value+10,func
       o.AnchorPoint=padLayout[o].anchor;o.Position=padLayout[o].position;padLayout[o]=nil
      end
     end
+    local resizeHandle=o.Name:match("^BolinhaRedim") or o.Name:match("^Alca%d")
     local hide=full
     for _,b in ipairs(active) do
      if o~=b and not o:IsDescendantOf(b) and intersection(o,b) then hide=true end
     end
-    if o.Name=="CamRapida" or o.Name=="MoverCameraTouch" or o.Name=="ControlesTokenMobile" or o.Name=="ControlePecaTouch" then
+    if resizeHandle or o.Name=="CamRapida" or o.Name=="MoverCameraTouch" or o.Name=="ControlesTokenMobile" or o.Name=="ControlePecaTouch" then
      if hide then o.Visible=false end
     elseif hide then
      if o.Visible then saved[o]=true end

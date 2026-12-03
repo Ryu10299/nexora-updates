@@ -1,4 +1,4 @@
--- Nexora V3.2.6 - pacote completo
+-- Nexora V3.2.7 - pacote completo
 --[[
 TIPO: LocalScript
 ONDE: StarterPlayer > StarterPlayerScripts
@@ -55,7 +55,7 @@ end
 -- TEXTURA DAS IMAGENS
 -- No jogo publicado, ID de ADESIVO nao carrega em ImageLabel
 -- com "rbxassetid". Entao o cartao usa o thumbnail do asset,
--- que sempre aparece. A imagem no mapa usa rbxassetid (recorte
+-- quando a miniatura estiver disponivel. A imagem no mapa usa rbxassetid (recorte
 -- limpo); se nao carregar, cai no thumbnail.
 --==============================================================
 local cacheTextura = {}
@@ -105,6 +105,33 @@ local function texturaDe(idOuNome, aplicar)
 			aplicar(boa)
 		end)
 	end)
+end
+
+local function prepararFacesPista(clone)
+ for _,face in ipairs(clone:GetDescendants()) do
+  if face:IsA("Decal") or face:IsA("Texture") then
+   local original=face.Texture
+   if type(original)=="string" and original~="" then
+    task.spawn(function()
+     local loaded=false
+     local ok=pcall(function() ContentProvider:PreloadAsync({face},function(_,status) if status==Enum.AssetFetchStatus.Success then loaded=true end end) end)
+     if not face.Parent then return end
+     if not ok or not loaded then
+      local num=original:match("(%d+)")
+      if num then
+       local fallback="rbxthumb://type=Asset&id="..num.."&w=420&h=420"
+       local probe=Instance.new("ImageLabel");probe.Image=fallback
+       local preview=false
+       pcall(function() ContentProvider:PreloadAsync({probe},function(_,status) if status==Enum.AssetFetchStatus.Success then preview=true end end) end)
+       probe:Destroy()
+       if face.Parent and preview then face.Texture=fallback end
+      end
+      warn("[Nexora] Face da pista nao carregou diretamente: "..original..". Verifique permissoes/moderacao; miniatura e apenas contingencia.")
+     end
+    end)
+   end
+  end
+ end
 end
 
 --==============================================================
@@ -196,7 +223,7 @@ local painel = criar("Frame", {
 	Name = "Board",
 	AnchorPoint = Vector2.new(0, .5),
 	Position = UDim2.new(0, 12, .5, 0),
-	Size = UDim2.fromOffset(320, 700),
+	Size = UDim2.fromOffset(520, 460),
 	BackgroundColor3 = COR.fundo,
 	BackgroundTransparency = 0.04,
 	BorderSizePixel = 0,
@@ -353,7 +380,7 @@ criar("UIStroke", { Color = COR.ciano, Thickness = 2, Transparency = 0.25 }, btn
 local btnCam=criar("TextButton",{Name="BotaoCam",AnchorPoint=Vector2.new(1,0),Text="Cam",Size=UDim2.fromOffset(54,54),BackgroundColor3=COR.painel,TextColor3=COR.branco,TextSize=13,Font=Enum.Font.GothamBold,BorderSizePixel=0,ZIndex=10,Visible=false},gui)
 canto(8,btnCam);criar("UIStroke",{Color=COR.ciano,Thickness=2,Transparency=.25},btnCam)
 btnCam.Activated:Connect(function()
- if _G.Nexora_CamClique then _G.Nexora_CamClique() else warn("[Nexora] Instale CamGui e CamServer da V3.2.6.") end
+ if _G.Nexora_CamClique then _G.Nexora_CamClique() else warn("[Nexora] Instale CamGui e CamServer da V3.2.7.") end
 end)
 local tituloOpcoes=criar("TextLabel",{Name="TituloOpcoes",Text="Opções",BackgroundTransparency=1,TextColor3=COR.branco,TextSize=12,Font=Enum.Font.GothamMedium,TextXAlignment=Enum.TextXAlignment.Left},painel)
 local function ajustarTamanhos()
@@ -361,19 +388,20 @@ local function ajustarTamanhos()
  local vp=(cam and cam.ViewportSize) or Vector2.new(1280,720)
  local celular=UIS.TouchEnabled==true and UIS.KeyboardEnabled~=true
  local bw=math.min(celular and 320 or 520,math.max(240,vp.X-24))
- local bh=math.min(760,math.max(328,vp.Y-24))
+ local bh=math.min(460,math.max(300,vp.Y*.64))
  painel.Size=UDim2.fromOffset(bw,bh)
  escala.Scale=math.min(1,math.max(.1,(vp.Y-24)/bh),math.max(.1,(vp.X-24)/bw))
  if celular and vp.X<600 then escala.Scale=math.min(escala.Scale,(vp.X*.58)/bw) end
  painel.AnchorPoint=Vector2.new(0,.5)
  painel.Position=UDim2.new(0,12,.5,0)
  -- Coluna esquerda permanente de pastas; catalogo e opcoes a direita.
- local baixo=bh<480
+ local baixo=bh<380
  local folderW=celular and 92 or 128
  local rightX=folderW+8
  local rightW=bw-16-rightX
  local actionSide=math.min(baixo and 40 or 56,math.floor((rightW-8)/3))
- local actionsH=2*actionSide+8
+ local resizeH=36
+ local actionsH=2*actionSide+8+resizeH+6
  local actionTop=bh-16-32-8-actionsH
  abas.Position=UDim2.fromOffset(0,28)
  abas.Size=UDim2.new(0,folderW,1,-68)
@@ -393,10 +421,14 @@ local function ajustarTamanhos()
  tituloOpcoes.Size=UDim2.fromOffset(rightW,18)
  btnCriar.Size=UDim2.fromOffset(rightW,32)
  local start=rightX+math.max(0,(rightW-(3*actionSide+8))/2)
- for i,item in ipairs(acoes) do
-  local btn=btnAcao[item.chave]
+ local compactActions={"revelar","apagar","colisao","travar"}
+ btnAcao.redim.Size=UDim2.fromOffset(rightW,resizeH)
+ btnAcao.redim.Position=UDim2.fromOffset(rightX,actionTop)
+ btnAcao.redim.TextSize=12
+ for i,key in ipairs(compactActions) do
+  local btn=btnAcao[key]
   btn.Size=UDim2.fromOffset(actionSide,actionSide)
-  btn.Position=UDim2.fromOffset(start+((i-1)%3)*(actionSide+4),actionTop+math.floor((i-1)/3)*(actionSide+8))
+  btn.Position=UDim2.fromOffset(start+((i-1)%3)*(actionSide+4),actionTop+resizeH+6+math.floor((i-1)/3)*(actionSide+8))
   btn.TextSize=celular and 10 or 11
  end
  local lado=celular and 38 or 54
@@ -429,11 +461,11 @@ local function ajustarLimpar()
  local bh=painel.Size.Y.Offset
  local rightX=abas.Size.X.Offset+8
  local rightW=bw-16-rightX
- local side=math.min(bh<480 and 40 or 56,math.floor((rightW-8)/3))
+ local side=math.min(bh<380 and 40 or 56,math.floor((rightW-8)/3))
  local start=rightX+math.max(0,(rightW-(3*side+8))/2)
- local actionTop=bh-16-32-8-(2*side+8)
+ local actionTop=bh-16-32-8-(2*side+8+36+6)
  btnLimpar.Size=UDim2.fromOffset(side,side)
- btnLimpar.Position=UDim2.fromOffset(start+2*(side+4),actionTop+side+8)
+ btnLimpar.Position=UDim2.fromOffset(start+2*(side+4),actionTop+36+6+side+8)
 end
 ajustarLimpar()
 if workspace.CurrentCamera then workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(ajustarLimpar) end
@@ -665,6 +697,7 @@ atualizarGrade = function()
    local original=origem and origem:FindFirstChild(item.modelo or item.ref)
    if original then
     local clone=original:Clone()
+    if item.pista then prepararFacesPista(clone) end
     if clone:IsA("BasePart") then local wrap=Instance.new("Model");clone.Parent=wrap;wrap.PrimaryPart=clone;clone=wrap end
     for _,o in ipairs(clone:GetDescendants()) do
      if o:IsA("LuaSourceContainer") then o:Destroy()
@@ -986,6 +1019,7 @@ local function criarVisual(m)
 
 		local clone = cloneComoModel(original)
 		clone.Name = "Vis_" .. m.Name
+  if m:GetAttribute("Pista")==true then prepararFacesPista(clone) end
 		v.modelo = clone
 		v.raiz = clone
 
@@ -1223,6 +1257,7 @@ end
 -- MODO / SELECAO
 --==============================================================
 local function pintarAcoes()
+ btnAcao.redim.Visible=true
 	for chave, b in pairs(btnAcao) do
 		local ativo = (modo == chave)
 		b.BackgroundColor3 = ativo and COR.ciano or COR.card
@@ -1291,7 +1326,7 @@ local function terminarArrasto(enviar)
 	end
 end
 
--- V3.2.6: plano estavel da V3.2.6, limite por gesto e clique sem deslocamento.
+-- V3.2.7: plano estavel da V3.2.7, limite por gesto e clique sem deslocamento.
 local LIMITE_ARRASTO=30 -- studs a partir do inicio; Alt remove somente este limite
 local function iniciarArrasto(m,x,y,pontoPego)
  local cam=workspace.CurrentCamera
@@ -1392,7 +1427,7 @@ end)
 --==============================================================
 -- CLIQUE NO MAPA
 --==============================================================
--- V3.2.6: touchpad exclusivo de pecas; o dedo nao precisa acompanhar a hitbox.
+-- V3.2.7: touchpad exclusivo de pecas; o dedo nao precisa acompanhar a hitbox.
 local function celularReal() return UIS.TouchEnabled==true and UIS.KeyboardEnabled~=true end
 local pad=criar("Frame",{Name="ControlePecaTouch",AnchorPoint=Vector2.new(0,.5),Position=UDim2.new(0,12,.5,0),Size=UDim2.fromOffset(178,216),BackgroundColor3=COR.painel,Visible=false,ZIndex=70},gui);canto(10,pad)
 criar("TextLabel",{Position=UDim2.fromOffset(8,4),Size=UDim2.new(1,-16,0,24),Text="Mover seleção",TextColor3=COR.ciano,TextSize=13,BackgroundTransparency=1,ZIndex=71},pad)
@@ -1617,7 +1652,7 @@ task.spawn(function()
 	end
 end)
 
--- V3.2.6: 1/2 escolhem aparencia, T inverte, Z gira 180 e F alterna luz.
+-- V3.2.7: 1/2 escolhem aparencia, T inverte, Z gira 180 e F alterna luz.
 
 --==============================================================
 -- BOTOES DO BOARD
@@ -2174,7 +2209,7 @@ do
   local box=criar("Frame",{AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Size=UDim2.new(1,-24,1,-32),BackgroundColor3=COR.fundo,BorderSizePixel=0,ZIndex=111},guideOverlay)
   criar("UISizeConstraint",{MaxSize=Vector2.new(520,560)},box);canto(12,box)
   criar("UIStroke",{Color=COR.ciano,Thickness=1.5},box)
-  criar("TextLabel",{Position=UDim2.fromOffset(14,8),Size=UDim2.new(1,-60,0,48),Text="Nexora Tabletop\nGuide • Versao 3.2.3",TextXAlignment=Enum.TextXAlignment.Left,BackgroundTransparency=1,TextColor3=COR.ciano,TextSize=17,Font=Enum.Font.GothamBold,ZIndex=112},box)
+  criar("TextLabel",{Position=UDim2.fromOffset(14,8),Size=UDim2.new(1,-60,0,48),Text="Nexora Tabletop\nGuide • Versao 3.2.7",TextXAlignment=Enum.TextXAlignment.Left,BackgroundTransparency=1,TextColor3=COR.ciano,TextSize=17,Font=Enum.Font.GothamBold,ZIndex=112},box)
   local x=criar("TextButton",{Position=UDim2.new(1,-38,0,10),Size=UDim2.fromOffset(28,28),Text="X",BackgroundColor3=COR.card,TextColor3=COR.branco,ZIndex=112},box)
   x.Activated:Connect(function() guideOverlay:Destroy();guideOverlay=nil end)
   local sc=criar("ScrollingFrame",{Position=UDim2.fromOffset(14,65),Size=UDim2.new(1,-28,1,-79),BackgroundTransparency=1,BorderSizePixel=0,AutomaticCanvasSize=Enum.AutomaticSize.Y,CanvasSize=UDim2.fromOffset(0,0),ScrollBarThickness=4,ZIndex=112},box)

@@ -1,4 +1,4 @@
--- Nexora V3.2.6 - pacote completo
+-- Nexora V3.2.7 - pacote completo
 --[[
 TIPO: LocalScript
 ONDE: StarterPlayer > StarterPlayerScripts
@@ -162,12 +162,13 @@ local aplicarLayout = function() end
 -- Medidas em coordenadas da interface, descontando o UIPadding do painel.
 local function medidasFicha()
  local w=math.max(360,painel.Size.X.Offset-28)
- local h=math.max(220,painel.Size.Y.Offset-24)
+ -- No PC, a animacao de abertura nao altera a altura logica das colunas.
+ local h=compacto and math.max(220,painel.Size.Y.Offset-24) or 456
  local topo=compacto and 82 or 90
  local gap=compacto and 8 or 12
  local foto=0
  local hist=compacto and math.floor(w*.28) or 238
- local altura=h-topo-36
+ local altura=h-topo-50
  local centro=w-hist-gap
  return {w=w,h=h,topo=topo,gap=gap,foto=foto,hist=hist,
   centro=centro,xCentro=0,xHist=w-hist,altura=altura}
@@ -748,6 +749,26 @@ local function salvar(campo, valor)
 	end)
 end
 
+local saveConfirmBusy=false
+local btnSalvarNuvem=criar("TextButton",{Name="SalvarFichaNuvem",AnchorPoint=Vector2.new(1,1),Position=UDim2.new(1,0,1,-14),Size=UDim2.fromOffset(130,28),Text="Salvar ficha",BackgroundColor3=COR.card,TextColor3=COR.branco,TextSize=11,Font=Enum.Font.GothamMedium,BorderSizePixel=0,ZIndex=12},painel)
+canto(6,btnSalvarNuvem)
+btnSalvarNuvem.Activated:Connect(function()
+ if saveConfirmBusy or ficha._carregando or (souMestre and listaVisivel) then return end
+ saveConfirmBusy=true;btnSalvarNuvem.Text="Salvando..."
+ local focused=UIS:GetFocusedTextBox()
+ if focused then focused:ReleaseFocus() end
+ local saveId=alvoFicha;local saveCampos={nome=campoNome.Text,origem=campoOrigem.Text}
+ task.wait(.15)
+ local ctl=remotes:FindFirstChild("ConfirmarSalvarFicha")
+ local ok,result=pcall(function()
+  if not ctl then error("Atualize FichaServer.") end
+  return ctl:InvokeServer(saveId,saveCampos)
+ end)
+ status.Text=ok and type(result)=="table" and result.salvo and "salvo na nuvem" or (ok and type(result)=="table" and result.erro or "falha ao confirmar salvamento")
+ status.TextColor3=ok and type(result)=="table" and result.salvo and COR.ok or COR.ruim
+ saveConfirmBusy=false;btnSalvarNuvem.Text="Salvar ficha"
+end)
+
 --==============================================================
 -- ABRIR / FECHAR (o coracao do problema)
 --==============================================================
@@ -818,8 +839,8 @@ end)
 --==============================================================
 local function mudarTexto(campo, caixa)
 	local novo = tostring(caixa.Text or "")
-	if #novo > 40 then
-		novo = string.sub(novo, 1, 40)
+	if #novo > 24 then
+		novo = string.sub(novo, 1, 24)
 		caixa.Text = novo
 	end
 	if ficha[campo] == novo then return end
@@ -829,6 +850,18 @@ local function mudarTexto(campo, caixa)
 end
 
 campoNome.FocusLost:Connect(function() mudarTexto("nome", campoNome) end)
+-- Nome tambem e enviado apos uma pausa na digitacao; a ultima letra nao
+-- depende exclusivamente de sair do campo. Origem continua confirmada no foco.
+local nomeEditSeq=0
+campoNome:GetPropertyChangedSignal("Text"):Connect(function()
+ if UIS:GetFocusedTextBox()~=campoNome then return end
+ nomeEditSeq=nomeEditSeq+1
+ local seq=nomeEditSeq;local id=alvoFicha
+ task.delay(1,function()
+  if seq==nomeEditSeq and id==alvoFicha and campoNome.Parent and UIS:GetFocusedTextBox()==campoNome then mudarTexto("nome",campoNome) end
+ end)
+end)
+
 campoOrigem.FocusLost:Connect(function() mudarTexto("origem", campoOrigem) end)
 
 for nome, b in pairs(botoesClasse) do
@@ -966,7 +999,7 @@ local function aplicar(d)
 	if type(d) ~= "table" then return end
 	carregou = d._carregando~=true
  ficha._carregando=d._carregando==true;ficha._erroLeitura=d._erroLeitura==true
- status.Text=ficha._carregando and "carregando ficha..." or (ficha._erroLeitura and "falha na leitura: salvamento bloqueado" or "sincronizado")
+ status.Text=ficha._carregando and "carregando ficha..." or (ficha._erroLeitura and "falha na leitura: salvamento bloqueado" or (d._salvamento=="semDataStore" and "sem DataStore: dados so na sessao" or d._salvamento=="erro" and "nao salvo: confira API Services" or d._salvamento=="salvo" and "salvo na nuvem" or "sincronizado (servidor)"))
 	ficha.nome = tostring(d.nome or "")
 	ficha.origem = tostring(d.origem or "")
 	ficha.classe = tostring(d.classe or "")
@@ -1495,7 +1528,7 @@ local function construirRituais()
 	local ALT_ABERTA = 34 + 8 + 3 * ALT_LINHA + GAP + ALT_EFEITO + GAP + ALT_LINHA + GAP + ALT_BIO + GAP + ALT_ACOES + GAP
 
 	if not combateRemote then
-		uiLabel(abaConteudo,"Rituais precisam do FichaServer V3.2.6. Atualize o servidor e entre de novo.",8,60)
+		uiLabel(abaConteudo,"Rituais precisam do FichaServer V3.2.7. Atualize o servidor e entre de novo.",8,60)
 		abaConteudo.CanvasSize = UDim2.fromOffset(0,80)
 		return
 	end
@@ -1540,7 +1573,7 @@ local function construirRituais()
 
 	local function editarRitual(acao,data)
 		combateRemote = opcional("CombateControl","RemoteFunction")
-		if not combateRemote then mostrarAviso("Rituais precisam do FichaServer V3.2.6."); return false end
+		if not combateRemote then mostrarAviso("Rituais precisam do FichaServer V3.2.7."); return false end
 		local ok,d = pcall(function() return combateRemote:InvokeServer(acao,data,alvoFicha) end)
 		if not ok or type(d) ~= "table" then mostrarAviso("Falha ao salvar ritual."); return false end
 		if d.erro then mostrarAviso(d.erro); return false end
@@ -1812,7 +1845,7 @@ construirCombate=function()
  abaTitulo.Text="COMBATE"
  combateRemote=opcional("CombateControl","RemoteFunction")
  if not combateRemote then
-  uiLabel(abaConteudo,"Itens de combate precisam do FichaServer V3.2.6. Atualize o servidor e entre de novo.",8,60)
+  uiLabel(abaConteudo,"Itens de combate precisam do FichaServer V3.2.7. Atualize o servidor e entre de novo.",8,60)
   abaConteudo.CanvasSize=UDim2.fromOffset(0,80)
   return
  end
@@ -1910,7 +1943,7 @@ construirTurno=function()
  abaTitulo.Text="TURNOS"
  turnosGet=opcional("TurnoDados","RemoteFunction")
  if not turnosGet then
-  uiLabel(abaConteudo,"Turnos precisam do FichaServer V3.2.6. Atualize o servidor e entre de novo.",8,60)
+  uiLabel(abaConteudo,"Turnos precisam do FichaServer V3.2.7. Atualize o servidor e entre de novo.",8,60)
   abaConteudo.CanvasSize=UDim2.fromOffset(0,80)
   return
  end
@@ -2318,4 +2351,4 @@ player:GetAttributeChangedSignal("NexoraPapel"):Connect(function()
  end
 end)
 souMestre=player:GetAttribute("NexoraPapel")=="Mestre"
-log("V3.2.6 pronta - clique em Fic para abrir/fechar")
+log("V3.2.7 pronta - clique em Fic para abrir/fechar")

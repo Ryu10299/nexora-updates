@@ -1,4 +1,4 @@
--- Nexora V3.2.6 - pacote completo
+-- Nexora V3.2.7 - pacote completo
 --[[
 TIPO: Script
 ONDE: ServerScriptService
@@ -144,7 +144,7 @@ local function normalizar(id)
 	return "rbxassetid://" .. num
 end
 
--- Catalogo V3.2.6: definicoes independentes das pecas colocadas no mapa.
+-- Catalogo V3.2.7: definicoes independentes das pecas colocadas no mapa.
 local function encontrarToken(p, id)
  if type(id)~="string" then return nil end
  for _,t in ipairs(boardDe(p).tokens) do if t.id==id then return t end end
@@ -205,19 +205,40 @@ local function carregarAsset(id)
  if ok and m then return true,m end
  return pcall(function() return game:GetService("InsertService"):LoadAsset(id) end)
 end
+local imagemCache={}
 local function resolverImagem(id)
- local num=tonumber(tostring(id or ""):match("(%d+)"));if not num then return id end
- local ok,info=pcall(function() return game:GetService("MarketplaceService"):GetProductInfo(num) end)
- if ok and info and info.AssetTypeId==Enum.AssetType.Decal.Value then
-  local loaded,pack=carregarAsset(num)
-  if loaded and pack then
-   local decal=pack:FindFirstChildWhichIsA("Decal",true)
-   local tex=decal and decal.Texture
-   pack:Destroy()
-   if tex and tex~="" then return tex end
+ local clean=normalizar(id);if not clean then return id end
+ if imagemCache[clean] then return imagemCache[clean] end
+ local num=tonumber(clean:match("(%d+)"))
+ local ok,info=pcall(function() return game:GetService("MarketplaceService"):GetProductInfoAsync(num) end)
+ if not ok then ok,info=pcall(function() return game:GetService("MarketplaceService"):GetProductInfo(num) end) end
+ if ok and info and info.AssetTypeId==Enum.AssetType.Image.Value then imagemCache[clean]=clean;return clean end
+ local loaded,pack=carregarAsset(num)
+ if loaded and pack then
+  local objects={pack};for _,v in ipairs(pack:GetDescendants()) do table.insert(objects,v) end
+  local texture
+  for _,v in ipairs(objects) do
+   if v:IsA("Decal") or v:IsA("Texture") then
+    local tex=v.Texture
+    if not tex or tex=="" then
+     local got,value=pcall(function() return v.ColorMapContent.Uri end)
+     if got then tex=value end
+    end
+    if not tex or tex=="" then
+     local got,value=pcall(function() return v.TextureContent.Uri end)
+     if got then tex=value end
+    end
+    if type(tex)=="string" and tex~="" then texture=tex;break end
+   end
   end
+  pack:Destroy()
+  if texture then imagemCache[clean]=texture;return texture end
  end
- return id
+ if ok and info and info.AssetTypeId==Enum.AssetType.Decal.Value then
+  warn("[Nexora] Adesivo nao convertido: "..clean..". Confira Allow Loading Third Party Assets e permissoes, ou cole o ID de Texture da propriedade do adesivo.")
+ end
+ -- Nao memorizar falhas transitorias; o cliente tenta carregar a imagem direta.
+ return clean
 end
 local function importar(p, id)
  local num = tonumber(tostring(id):match("(%d+)"))
@@ -492,7 +513,7 @@ local function carregar()
    if i>300 then break end
    if type(v)=="table" and type(v.nome)=="string" and #v.nome<=48 and v.imagem==true and not pastaPistas():FindFirstChild(v.nome) then
     local f,t=normalizar(v.frente),normalizar(v.tras)
-    if f and t then local m=criarPistaImagem(v.nome,f,t);if m then m:SetAttribute("CatalogoOculto",v.oculto==true);m.Parent=pastaPistas() end end
+    if f and t then f=resolverImagem(f);t=resolverImagem(t);local m=criarPistaImagem(v.nome,f,t);if m then m:SetAttribute("CatalogoOculto",v.oculto==true);m.Parent=pastaPistas() end end
    elseif type(v)=="table" and type(v.nome)=="string" and #v.nome<=48 and tonumber(v.id) and not pastaPistas():FindFirstChild(v.nome) then
     local ok,model=carregarAsset(tonumber(v.id))
     if ok and model then
@@ -1176,7 +1197,7 @@ end)
 
 carregar()
 
-remotes:SetAttribute("NexoraTokenVersao","3.2.3")
+remotes:SetAttribute("NexoraTokenVersao","3.2.7")
 print("[OrdemP] TokenServer pronto (" .. #pecasFolder:GetChildren() .. " pecas no mapa)")
 if not temStore then
 	print("[OrdemP] TokenServer: ligue Enable Studio Access to API Services pra salvar")

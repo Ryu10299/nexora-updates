@@ -1,4 +1,4 @@
--- Nexora V3.2.6 - pacote completo
+-- Nexora V3.2.7 - pacote completo
 --[[
 TIPO: LocalScript
 ONDE: StarterPlayer > StarterPlayerScripts

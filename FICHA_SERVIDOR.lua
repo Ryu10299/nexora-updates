@@ -1,4 +1,4 @@
--- Nexora V3.2.6 - pacote completo
+-- Nexora V3.2.7 - pacote completo
 --[[
 TIPO: Script
 ONDE: ServerScriptService
@@ -16,7 +16,7 @@ if not modRegras or not modRegras:IsA("ModuleScript") then
 end
 local okRegras,Regras=pcall(require,modRegras)
 if not okRegras or type(Regras)~="table" or type(Regras.turnoSnapshot)~="function" then
- warn("[Nexora] FichaRegras incorreto/desatualizado: atualize com o arquivo V3.2.6. "..tostring(Regras))
+ warn("[Nexora] FichaRegras incorreto/desatualizado: atualize com o arquivo V3.2.7. "..tostring(Regras))
  return
 end
 local function ehInimigo(alvo)
@@ -81,25 +81,78 @@ do
 	end
 end
 
+-- Leituras sem cache evitam restaurar a ficha anterior logo apos um Stop/Play.
+local function lerPersistido(key)
+ local options
+ pcall(function() options=Instance.new("DataStoreGetOptions");options.UseCache=false end)
+ local ok,value=false,nil
+ for attempt=1,3 do
+  ok,value=pcall(function() return store:GetAsync(key,options) end)
+  if ok then return true,value end
+  if attempt<3 then task.wait(attempt) end
+ end
+ return false,value
+end
+
 -- Snapshots independentes e gravacoes serializadas por chave.
 local gravacoes={}
+local estadoGravacao={}
+local revisoes={}
+local encerrando=false
+local prazoFechar=nil
 local function copiarDados(v)
  if type(v)~="table" then return v end
  local r={};for k,x in pairs(v) do r[k]=copiarDados(x) end;return r
 end
-local function gravar(chaveDados,dados)
- if not store then return end
- local q=gravacoes[chaveDados]
- if q then q.pendente=copiarDados(dados);return end
- q={pendente=copiarDados(dados)};gravacoes[chaveDados]=q
+local function iniciarGravacao(key,q)
+ if q.trabalhando or not q.pendente or not store then return end
+ q.trabalhando=true
  task.spawn(function()
   while q.pendente do
-   local snapshot=q.pendente;q.pendente=nil
-   local ok,err=pcall(function() store:SetAsync(chaveDados,snapshot) end)
-   if not ok then warn("[Nexora] Falha ao salvar "..chaveDados..": "..tostring(err)) end
+   local job=q.pendente;q.pendente=nil
+   local ok,err=false,nil
+   for attempt=1,4 do
+    if prazoFechar and os.clock()>=prazoFechar then err="Prazo de encerramento atingido";break end
+    ok,err=pcall(function()
+     if type(store.UpdateAsync)=="function" then
+      store:UpdateAsync(key,function() return job.dados end)
+     else store:SetAsync(key,job.dados) end
+    end)
+    if ok then break end
+    if attempt<4 then task.wait(math.min(4,2^(attempt-1))) end
+   end
+   if not ok then
+    if not q.pendente then q.pendente=job end
+    estadoGravacao[key]={estado="erro",erro=tostring(err),revisao=job.revisao}
+    warn("[Nexora] Falha ao salvar "..key.."; snapshot preservado para nova tentativa: "..tostring(err))
+    q.trabalhando=false;return
+   end
+   estadoGravacao[key]={estado="salvo",revisao=job.revisao}
   end
-  gravacoes[chaveDados]=nil
+  q.trabalhando=false
+  if not q.pendente then gravacoes[key]=nil end
  end)
+end
+local function gravar(key,dados)
+ if not store then return nil end
+ revisoes[key]=(revisoes[key] or 0)+1
+ local rev=revisoes[key]
+ local q=gravacoes[key] or {};gravacoes[key]=q
+ q.pendente={dados=copiarDados(dados),revisao=rev}
+ estadoGravacao[key]={estado="salvando",revisao=rev}
+ iniciarGravacao(key,q)
+ return rev
+end
+local function esperarGravacao(key,rev,timeout)
+ if not rev then return false,"DataStore indisponivel. Publique a experiencia e confira API Services." end
+ local untilTime=os.clock()+(timeout or 18)
+ repeat
+  local state=estadoGravacao[key]
+  if state and state.estado=="salvo" and state.revisao>=rev and not gravacoes[key] then return true end
+  if state and state.estado=="erro" then return false,"Nao salvo na nuvem. Confira API Services/permissoes; tente novamente." end
+  task.wait(.1)
+ until os.clock()>=untilTime
+ return false,"Salvamento ainda pendente; nao encerre o Play."
 end
 
 local function chave(p)
@@ -134,16 +187,14 @@ local bancosInimigos={}
 local salvarInimigos=function() end
 local enviarInimigo=function() end
 local function salvarFicha(p, f)
-	if ehInimigo(p) then salvarInimigos(p.dono);return end
+	if ehInimigo(p) then return salvarInimigos(p.dono) end
  if not store or not f or carregandoFichas[p] or erroLeituraFichas[p] then return end
- gravar(chave(p),dadosParaSalvar(f))
+ return gravar(chave(p),dadosParaSalvar(f))
 end
 
 local function carregarFicha(p)
 	if not store then return nil end
-	local ok, valor = pcall(function()
-		return store:GetAsync(chave(p))
-	end)
+	local ok, valor = lerPersistido(chave(p))
 	if not ok then
   erroLeituraFichas[p]=true
   warn("[Nexora] Falha ao ler ficha; salvamento bloqueado para preservar os dados antigos: "..tostring(valor))
@@ -171,7 +222,7 @@ local hs25=game:GetService("HttpService")
 -- Combates persistem no mesmo DataStore sem misturar dados privados das fichas.
 local carregamentoTurnos=function()
 if store then
- local ok,d=pcall(function() return store:GetAsync("combates_v25") end)
+ local ok,d=lerPersistido("combates_v25")
  if not ok then erroLeituraTurnos=true;warn("[Nexora] Leitura de combates falhou; salvamento bloqueado: "..tostring(d)) end
  if ok and not turnosAlterados and type(d)=="table" and type(d.combates)=="table" then
   numeroCombate=Regras.inteiro(d.numero,0,1000000,0)
@@ -353,6 +404,8 @@ end
 local function dadosCliente(alvo)
  local f=fichas[alvo];if not f then return nil end
  local d=copiarDados(f);d.perfis=nil;d._perfil=f.intencao and "transformada" or "normal";d._carregando=carregandoFichas[alvo]==true;d._erroLeitura=erroLeituraFichas[alvo]==true
+ local k=ehInimigo(alvo) and ("inimigos_"..tostring(alvo.dono)) or chave(alvo)
+ d._salvamento=estadoGravacao[k] and estadoGravacao[k].estado or (store and "sincronizado" or "semDataStore")
  return d
 end
 
@@ -367,10 +420,14 @@ local function enviarPara(destino)
 	end
 end
 
+local saveAgendado={}
 local function agendarSalvar(p)
-	task.delay(1.5, function()
-		if fichas[p] then salvarFicha(p, fichas[p]) end
-	end)
+ if saveAgendado[p] then return end
+ saveAgendado[p]=true
+ task.delay(1.5,function()
+  saveAgendado[p]=nil
+  if fichas[p] then salvarFicha(p,fichas[p]) end
+ end)
 end
 
 local function aplicarMudanca(p, campo, valor)
@@ -459,7 +516,7 @@ do
   local b={pastas={},entradas={},carregando=true}
   bancosInimigos[key]=b
   if store then
-   local ok,d=pcall(function() return store:GetAsync("inimigos_"..key) end)
+   local ok,d=lerPersistido("inimigos_"..key)
    if not ok then b.erroLeitura=true;warn("[Nexora] Falha ao carregar inimigos; salvamento bloqueado: "..tostring(d)) end
    if ok and type(d)=="table" then
     for _,folder in ipairs(type(d.pastas)=="table" and d.pastas or {}) do
@@ -502,7 +559,7 @@ do
    if f then table.insert(entries,{id=entry.id,pasta=entry.pasta,ficha=dadosParaSalvar(f)}) end
   end
   local payload={v=1,pastas=b.pastas,entradas=entries}
-  gravar("inimigos_"..tostring(dono),payload)
+  return gravar("inimigos_"..tostring(dono),payload)
  end
  enviarInimigo=function(e)
   local dono=Players:GetPlayerByUserId(e.dono)
@@ -670,6 +727,33 @@ mudarFicha.OnServerEvent:Connect(function(p, campo, valor, id)
 		warn("[OrdemP] erro ao aplicar mudanca: " .. tostring(err))
 	end
 end)
+
+local confirmarSave=garantir("ConfirmarSalvarFicha","RemoteFunction")
+local ultimoSave={}
+confirmarSave.OnServerInvoke=function(autor,id,campos)
+ local alvo=autor
+ if mestre(autor) then alvo=resolverAlvo(autor,id)
+ elseif id and id~=autor.UserId then return {erro="Ficha nao autorizada."} end
+ if not alvo or alvo:GetAttribute("NexoraPapel")~="Player" or not fichas[alvo] then return {erro="Ficha indisponivel."} end
+ if carregandoFichas[alvo] or erroLeituraFichas[alvo] then return {erro="Leitura incompleta/falhou; dados antigos preservados."} end
+ if ehInimigo(alvo) then
+  local bank=bancosInimigos[tostring(alvo.dono)]
+  if not bank or bank.carregando or bank.erroLeitura then return {erro="Leitura dos inimigos falhou; dados antigos preservados."} end
+ end
+ local now=os.clock()
+ if ultimoSave[autor] and now-ultimoSave[autor]<2 then return {erro="Aguarde dois segundos entre confirmacoes."} end
+ ultimoSave[autor]=now
+ if type(campos)=="table" then
+  for _,field in ipairs({"nome","origem"}) do if type(campos[field])=="string" then aplicarMudanca(alvo,field,campos[field]) end end
+ end
+ local key=ehInimigo(alvo) and ("inimigos_"..tostring(alvo.dono)) or chave(alvo)
+ local rev=salvarFicha(alvo,fichas[alvo])
+ local ok,err=esperarGravacao(key,rev,18)
+ if not ok then return {erro=err} end
+ enviarPara(alvo)
+ return {salvo=true,ficha=dadosCliente(alvo)}
+end
+Players.PlayerRemoving:Connect(function(p) ultimoSave[p]=nil;saveAgendado[p]=nil end)
 
 -- Testes autoritativos: cliente manda apenas o nome e dono da ficha.
 -- Resultado nao pode ser editado pelo remote MudarFicha.
@@ -864,14 +948,37 @@ task.spawn(function()
  turnosCarregando=false
  turnoAtualizado:FireAllClients(Regras.turnoSnapshot(estadoTurnos))
 end)
-print("[OrdemP] FichaServer V3.2.6 pronto (ficha + inimigos + combate + turnos)")
+print("[OrdemP] FichaServer V3.2.7 pronto (ficha + inimigos + combate + turnos)")
+
+local function salvarTodasFichas()
+ local donosSalvos={}
+ for p,f in pairs(fichas) do
+  if ehInimigo(p) then
+   if not donosSalvos[p.dono] then donosSalvos[p.dono]=true;salvarInimigos(p.dono) end
+  else salvarFicha(p,f) end
+ end
+end
+local RunSave=game:GetService("RunService")
+local saveElapsed=0
+RunSave.Heartbeat:Connect(function(dt)
+ if encerrando then return end
+ saveElapsed=saveElapsed+dt
+ if saveElapsed<45 then return end
+ saveElapsed=0
+ salvarTodasFichas()
+ for key,q in pairs(gravacoes) do iniciarGravacao(key,q) end
+end)
 
 -- Aguarda as gravacoes pendentes no encerramento; os dados nao dependem
 -- de task.spawn finalizar depois de o servidor fechar.
 game:BindToClose(function()
- for p,f in pairs(fichas) do salvarFicha(p,f) end
+ encerrando=true;prazoFechar=os.clock()+25
+ salvarTodasFichas()
  salvarTurnos()
- local limite=os.clock()+25
- while next(gravacoes) and os.clock()<limite do task.wait(0.1) end
+ local limite=prazoFechar or (os.clock()+25)
+ while next(gravacoes) and os.clock()<limite do
+  for key,q in pairs(gravacoes) do iniciarGravacao(key,q) end
+  task.wait(0.1)
+ end
  if next(gravacoes) then warn("[Nexora] Encerramento com gravacoes pendentes; confira API Services.") end
 end)
