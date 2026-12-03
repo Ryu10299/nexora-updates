@@ -1,13 +1,15 @@
--- Nexora V4.0 | ModuleScript em ServerScriptService: CenaRegras
--- Serializacao de objetos cenicos, sem scripts/luzes. Referencias internas preservadas.
+-- Nexora V4.1 | ModuleScript em ServerScriptService: CenaRegras
+-- Serializacao sem scripts; luzes e referencias internas preservadas.
+local Mesh=require(script.Parent:WaitForChild("MeshRegras"))
 local R={}
 local COMMON={"Archivable"}
 local GROUPS={
  {"Model",{"PrimaryPart"}},
- {"BasePart",{"CFrame","Size","Color","Material","MaterialVariant","Transparency","Reflectance","Anchored","CanCollide","CanTouch","CanQuery","CastShadow","CollisionGroup"}},
+ {"BasePart",{"CFrame","PivotOffset","Size","Color","Material","MaterialVariant","Transparency","Reflectance","Anchored","CanCollide","CanTouch","CanQuery","CastShadow","CollisionGroup"}},
  {"Part",{"Shape","TopSurface","BottomSurface","LeftSurface","RightSurface","FrontSurface","BackSurface"}},
- {"MeshPart",{"MeshId","TextureID","RenderFidelity","DoubleSided"}},
+ {"MeshPart",{"MeshId","TextureID","RenderFidelity"}},
  {"SpecialMesh",{"MeshType","MeshId","TextureId","Scale","Offset","VertexColor"}},
+ {"SurfaceAppearance",{"ColorMap","MetalnessMap","NormalMap","RoughnessMap","AlphaMode"}},
  {"Decal",{"Texture","Color3","Transparency","Face"}},
  {"Texture",{"StudsPerTileU","StudsPerTileV","OffsetStudsU","OffsetStudsV"}},
  {"Attachment",{"CFrame","Visible"}},
@@ -46,7 +48,10 @@ local function encode(v,ids)
  if t=="EnumItem" then return {k=t,enum=tostring(v.EnumType):gsub("Enum%.",""),v=v.Name} end
  if t=="NumberRange" then return {k=t,v={v.Min,v.Max}} end
  if t=="NumberSequence" or t=="ColorSequence" then
-  local pts={};for _,p in ipairs(v.Keypoints) do table.insert(pts,{p.Time,encode(p.Value,ids),p.Envelope}) end
+  local pts={};for _,p in ipairs(v.Keypoints) do
+   local point={p.Time,encode(p.Value,ids)};if t=="NumberSequence" then point[3]=p.Envelope end
+   table.insert(pts,point)
+  end
   return {k=t,v=pts}
  end
  if t=="Instance" then return ids[v] and {k="ref",v=ids[v]} or nil end
@@ -68,12 +73,12 @@ local function decode(x,objects)
  if x.k=="ref" then return objects[v] end
  return nil
 end
-local function skip(o) return o:IsA("LuaSourceContainer") or o:IsA("Light") or o:IsA("Camera") or o:IsA("Terrain") end
+local function skip(o) return o:IsA("LuaSourceContainer") or o:IsA("Camera") or o:IsA("Terrain") or o:IsA("PackageLink") end
 function R.capture(roots)
  local ids={};local list={};local top={}
  local function visit(o,parent)
   if skip(o) then return end
-  if o:IsA("PartOperation") then error("Geometria CSG não serializável: "..o.Name..". Converta para MeshPart antes de salvar.") end
+
   if #list>=6000 then error("Cena excede 6000 objetos cenicos") end
   local n=#list+1;ids[o]=n;list[n]={id=n,parent=parent,class=o.ClassName,name=o.Name,props={},attrs={}};top[n]=o
   for _,child in ipairs(o:GetChildren()) do visit(child,n) end
@@ -81,6 +86,9 @@ function R.capture(roots)
  for _,o in ipairs(roots) do visit(o,nil) end
  for i,node in ipairs(list) do
   local o=top[i]
+  if o:IsA("MeshPart") or o:IsA("PartOperation") then
+   node.mesh=Mesh.capture(o);node.class="MeshPart"
+  end
   local names={};for _,n in ipairs(COMMON) do names[n]=true end
   for _,g in ipairs(GROUPS) do if o:IsA(g[1]) then for _,n in ipairs(g[2]) do names[n]=true end end end
   for n in pairs(names) do local ok,v=pcall(function() return o[n] end);if ok then node.props[n]=encode(v,ids) end end
@@ -95,8 +103,14 @@ function R.build(nodes)
   for i,node in ipairs(nodes) do
    if type(node)~="table" or type(node.class)~="string" or type(node.name)~="string" then error("Objeto de cena invalido") end
    local o
-   if node.class=="MeshPart" and node.props.MeshId and node.props.MeshId~="" then
-    o=game:GetService("AssetService"):CreateMeshPartAsync(Content.fromUri(node.props.MeshId),{CollisionFidelity=Enum.CollisionFidelity.Box})
+   if node.class=="MeshPart" then
+    o=Mesh.build(node.mesh,(node.props or {}).MeshId)
+   elseif node.class=="SurfaceAppearance" then
+    local maps={}
+    for _,name in ipairs({"ColorMap","MetalnessMap","NormalMap","RoughnessMap"}) do
+     local uri=(node.props or {})[name];if type(uri)=="string" and uri~="" then maps[name]=Content.fromUri(uri) end
+    end
+    o=game:GetService("AssetService"):CreateSurfaceAppearanceAsync(maps)
    else o=Instance.new(node.class) end
    if skip(o) then o:Destroy();error("Classe nao permitida no snapshot") end
    o.Name=node.name;objects[i]=o
@@ -110,10 +124,14 @@ function R.build(nodes)
   for i,node in ipairs(nodes) do
    local o=objects[i]
    for name,value in pairs(node.props or {}) do
-    if name~="MeshId" or node.class~="MeshPart" then
+    local mapProperty=node.class=="SurfaceAppearance" and (name=="ColorMap" or name=="MetalnessMap" or name=="NormalMap" or name=="RoughnessMap")
+    if not mapProperty and not (node.class=="MeshPart" and (name=="MeshId" or name=="DoubleSided" or name=="RenderFidelity")) then
      local decoded=decode(value,objects)
      local set,why=pcall(function() o[name]=decoded end)
-     if not set then error(node.name.."."..name..": "..tostring(why)) end
+     if not set then
+      local read,current=pcall(function() return o[name] end)
+      if not read or current~=decoded then error(node.name.."."..name..": "..tostring(why)) end
+     end
     end
    end
    for name,value in pairs(node.attrs or {}) do o:SetAttribute(name,decode(value,objects)) end
@@ -125,7 +143,7 @@ function R.build(nodes)
 end
 function R.summaries(nodes)
  local entries={}
- for _,n in ipairs(nodes or {}) do if not n.parent then table.insert(entries,{nome=n.name,tipo="Modelo"}) end end
+ for _,n in ipairs(nodes or {}) do if not n.parent then table.insert(entries,{nome=n.name,tipo=n.class=="MeshPart" and "MeshPart" or "Modelo"}) end end
  return entries
 end
 return R

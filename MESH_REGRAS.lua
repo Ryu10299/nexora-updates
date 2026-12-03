@@ -1,0 +1,165 @@
+-- Nexora V4.1 | ModuleScript MeshRegras em ServerScriptService
+-- Conversao em copias; nao modifica nem remove Unions do Workspace.
+local M={}
+local Asset=game:GetService("AssetService")
+local assetCache={};local cacheOrder={}
+local function trimCache()
+ while #cacheOrder>8 do local id=table.remove(cacheOrder,1);if assetCache[id] then assetCache[id]:Destroy();assetCache[id]=nil end end
+end
+local function vec(v) return {v.X,v.Y,v.Z} end
+local function v3(a) return Vector3.new(a[1],a[2],a[3]) end
+local function published(uri) return type(uri)=="string" and (uri:match("^rbxassetid://%d+$") or uri:match("^https?://") or uri:match("^rbxasset://")) end
+local function sourceRef(o)
+ local current=o;local path={}
+ while current and current~=workspace do
+  local id=current:GetAttribute("AssetId")
+  if type(id)=="number" and id>0 then return {asset=id,path=path} end
+  local parent=current.Parent;if not parent then break end
+  local index=0
+  for _,child in ipairs(parent:GetChildren()) do
+   if child.Name==current.Name and child.ClassName==current.ClassName then index=index+1 end
+   if child==current then break end
+  end
+  table.insert(path,1,{name=current.Name,class=current.ClassName,index=index});current=parent
+ end
+ return nil
+end
+local function editableData(part)
+ local edit
+ local ok,res=pcall(function()
+  local sources={}
+  pcall(function() table.insert(sources,part.MeshContent) end)
+  pcall(function() table.insert(sources,Content.fromObject(part)) end)
+  local last
+  for _,source in ipairs(sources) do
+   local ok,result=pcall(function() return Asset:CreateEditableMeshAsync(source,{FixedSize=true}) end)
+   if ok and result then edit=result;break end;last=result
+  end
+  if not edit then error("Memoria de malha indisponivel"..(last and ": "..tostring(last) or "")) end
+  local vertices=edit:GetVertices();local faces=edit:GetFaces()
+  if #vertices>6000 or #faces>8000 then error("Malha excede 6000 vertices/8000 faces; publique-a como asset") end
+  local d={vertices={},faces={}};local ids={}
+  for i,id in ipairs(vertices) do ids[id]=i;d.vertices[i]=vec(edit:GetPosition(id)) end
+  for _,f in ipairs(faces) do
+   local points=edit:GetFaceVertices(f)
+   if #points~=3 then error("Face nao triangular") end
+   local item={v={ids[points[1]],ids[points[2]],ids[points[3]]},n={},uv={},c={}}
+   local okN,normals=pcall(function() return edit:GetFaceNormals(f) end);if not okN then normals={} end
+   local okU,uvs=pcall(function() return edit:GetFaceUVs(f) end);if not okU then uvs={} end
+   local okC,colors=pcall(function() return edit:GetFaceColors(f) end);if not okC then colors={} end
+   for i=1,3 do
+    if normals[i] then item.n[i]=vec(edit:GetNormal(normals[i])) else item.n[i]={0,1,0} end
+    if uvs[i] then local uv=edit:GetUV(uvs[i]);item.uv[i]={uv.X,uv.Y} else item.uv[i]={0,0} end
+    if colors[i] then local c=edit:GetColor(colors[i]);item.c[i]={c.R,c.G,c.B,edit:GetColorAlpha(colors[i])} else item.c[i]={1,1,1,1} end
+   end
+   table.insert(d.faces,item)
+  end
+  return d
+ end)
+ if edit then edit:Destroy() end
+ if not ok then error("Nao foi possivel guardar a geometria da malha: "..tostring(res)) end
+ return res
+end
+function M.convertUnion(o)
+ if not o:IsA("PartOperation") then error("Objeto nao e uma Union/CSG") end
+ -- Uma unica celula Voronoi conserva todo o volume, sem cortar em pedacos.
+ -- Exige Solid Modeling On Meshes. Nunca usar Sweep: ele fecharia os buracos.
+ local ok,result=pcall(function()
+  return game:GetService("GeometryService"):FragmentAsync(o,{o.Position},{SplitApart=false,CollisionFidelity=Enum.CollisionFidelity.Box,RenderFidelity=Enum.RenderFidelity.Automatic})
+ end)
+ if not ok then error("Conversao de '"..o.Name.."' bloqueada. Habilite Solid Modeling On Meshes no Studio. "..tostring(result)) end
+ if type(result)~="table" or #result~=1 or not result[1].Instance or not result[1].Instance:IsA("MeshPart") then
+  for _,entry in ipairs(type(result)=="table" and result or {}) do if entry.Instance then entry.Instance:Destroy() end end
+  error("Conversao nao produziu uma unica MeshPart para "..o.Name)
+ end
+ local mesh=result[1].Instance
+ mesh.Name=o.Name;mesh.CFrame=o.CFrame;mesh.Size=o.Size;mesh.Anchored=true;mesh.CanCollide=false;mesh.CanTouch=false
+ return mesh
+end
+function M.capture(o)
+ if o:IsA("PartOperation") then
+  local mesh=M.convertUnion(o)
+  local ok,data=pcall(function() return {inline=editableData(mesh),converted=true} end)
+  mesh:Destroy()
+  if not ok then error(data) end
+  return data
+ end
+ if o:GetAttribute("NexoraMeshInline")==true then return {inline=editableData(o),converted=true} end
+ local uri=o.MeshId
+ if not published(uri) then local ok,c=pcall(function() return o.MeshContent end);if ok and c then uri=c.Uri end end
+ if published(uri) then
+  local ref={uri=uri,source=sourceRef(o)}
+  pcall(function() ref.render=o.RenderFidelity.Name end)
+  pcall(function() ref.doubleSided=o.DoubleSided end)
+  return ref
+ end
+ local ref=sourceRef(o)
+ if ref then return {source=ref} end
+ return {inline=editableData(o)}
+end
+local function loadReference(ref)
+ local pack=assetCache[ref.asset];local ok=pack~=nil
+ if not pack then ok,pack=pcall(function() return Asset:LoadAssetAsync(ref.asset) end) end
+ if not ok or not pack then ok,pack=pcall(function() return game:GetService("InsertService"):LoadAsset(ref.asset) end) end
+ if not ok or not pack then error("Sem permissao para asset "..tostring(ref.asset)) end
+ if not assetCache[ref.asset] then
+  for _,o in ipairs(pack:GetDescendants()) do if o:IsA("LuaSourceContainer") then o:Destroy() end end
+  assetCache[ref.asset]=pack;table.insert(cacheOrder,ref.asset);trimCache()
+ end
+ local found=pack
+ for _,step in ipairs(ref.path or {}) do
+  local nextObject;local count=0
+  for _,c in ipairs(found:GetChildren()) do
+   if c.Name==step.name and c.ClassName==step.class then count=count+1;if count==step.index then nextObject=c;break end end
+  end
+  if not nextObject then error("Referencia de malha mudou no asset "..tostring(ref.asset)) end
+  found=nextObject
+ end
+ if not found:IsA("MeshPart") then error("Referencia nao e MeshPart") end
+ local clone=found:Clone()
+ if not clone then error("MeshPart nao clonavel") end
+ for _,c in ipairs(clone:GetChildren()) do c:Destroy() end -- os filhos sao reconstruidos pelos nodes
+ return clone
+end
+local function buildInline(d)
+ if type(d)~="table" or type(d.vertices)~="table" or type(d.faces)~="table" or #d.vertices>12000 or #d.faces>16000 then error("Dados da malha invalidos") end
+ local edit=Asset:CreateEditableMesh();if not edit then error("Memoria de EditableMesh indisponivel") end
+ local part
+ local ok,err=pcall(function()
+  local vertices={}
+  for i,p in ipairs(d.vertices) do vertices[i]=edit:AddVertex(v3(p)) end
+  for _,f in ipairs(d.faces) do
+   local face=edit:AddTriangle(vertices[f.v[1]],vertices[f.v[2]],vertices[f.v[3]])
+   local normals={};local uvs={};local colors={}
+   for i=1,3 do
+    normals[i]=edit:AddNormal(v3(f.n[i]));uvs[i]=edit:AddUV(Vector2.new(f.uv[i][1],f.uv[i][2]))
+    local c=f.c[i];colors[i]=edit:AddColor(Color3.new(c[1],c[2],c[3]),c[4])
+   end
+   edit:SetFaceNormals(face,normals);edit:SetFaceUVs(face,uvs);edit:SetFaceColors(face,colors)
+  end
+  -- Conteudo replicavel para os clientes; nao guardar o URI efemero no DataStore.
+  local result,content=Asset:CreateDataModelContentAsync(Content.fromObject(edit))
+  if result~=Enum.CreateContentResult.Success then error("Falha ao replicar malha: "..tostring(result)) end
+  part=Asset:CreateMeshPartAsync(content,{CollisionFidelity=Enum.CollisionFidelity.Box,RenderFidelity=Enum.RenderFidelity.Automatic})
+ end)
+ edit:Destroy()
+ if not ok then if part then part:Destroy() end;error("Reconstrucao da malha bloqueada; habilite Mesh/Image APIs. "..tostring(err)) end
+ return part
+end
+function M.build(ref,legacyUri)
+ ref=ref or {uri=legacyUri}
+ if ref.inline then local part=buildInline(ref.inline);part:SetAttribute("NexoraMeshInline",true);return part end
+ -- A referencia ao modelo conserva propriedades de malha que nao sao gravaveis em runtime.
+ if ref.source then
+  local ok,part=pcall(loadReference,ref.source)
+  if ok then return part end
+  if not published(ref.uri) then error(part) end
+ end
+ if not published(ref.uri) then error("MeshPart sem referencia persistente de malha") end
+ local part=Asset:CreateMeshPartAsync(Content.fromUri(ref.uri),{CollisionFidelity=Enum.CollisionFidelity.Box,RenderFidelity=ref.render and Enum.RenderFidelity[ref.render] or Enum.RenderFidelity.Automatic})
+ if ref.doubleSided==true and not part.DoubleSided then
+  part:Destroy();error("Malha DoubleSided exige referencia de modelo importado para preservar as duas faces")
+ end
+ return part
+end
+return M

@@ -1,9 +1,9 @@
 {
   "product": "Nexora Tabletop",
-  "version": "4.0.0",
+  "version": "4.1.0",
   "channel": "stable",
   "minimum_installer_version": "1.0.0",
-  "release_notes": "V4.0: gerenciador de cenas por usuario, pastas hierarquicas, salvar/apagar, Aceitar/Recusar, carga gradual sem colisao e snapshots de modelos/pistas.",
+  "release_notes": "V4.1: Map compacto, referências de MeshParts, conversão CSG em cópias com geometria persistente, pasta expandida após salvar e erros centrais.",
   "files": [
     {
       "name": "CAM_GUI",
@@ -128,6 +128,13 @@
       "name": "CENA_REGRAS",
       "path": "CENA_REGRAS.lua",
       "instance_name": "CenaRegras",
+      "type": "ModuleScript",
+      "target": "ServerScriptService"
+    },
+    {
+      "name": "MESH_REGRAS",
+      "path": "MESH_REGRAS.lua",
+      "instance_name": "MeshRegras",
       "type": "ModuleScript",
       "target": "ServerScriptService"
     }

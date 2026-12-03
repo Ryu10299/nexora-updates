@@ -1,4 +1,4 @@
--- Nexora V4.0 | Script: MapServer em ServerScriptService
+-- Nexora V4.1 | Script: MapServer em ServerScriptService
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local SS=game:GetService("ServerStorage")
@@ -22,7 +22,7 @@ local banks={};local locks={};local last={};local sceneBusy=false
 local activeId=nil;local activeOwner=nil
 local function api(action,payload)
  local f=SS:FindFirstChild("NexoraCenas")
- if not f or not f:IsA("BindableFunction") then error("Atualize TokenServer V4.0.") end
+ if not f or not f:IsA("BindableFunction") then error("Atualize TokenServer V4.1.") end
  return f:Invoke(action,payload)
 end
 local function copy(t)
@@ -133,7 +133,7 @@ local function loadScene(p,f)
  for _,o in ipairs(old) do local all={o};for _,d in ipairs(o:GetDescendants()) do all[#all+1]=d end;for _,d in ipairs(all) do if d:IsA("BasePart") then oldFlags[d]={d.CanCollide,d.CanTouch} end end end
  local function cleanup() for _,o in ipairs(stage) do if o.Parent==nil then o:Destroy() end end;for _,s in ipairs(sources) do if s.obj.Parent==nil then s.obj:Destroy() end end end
  local ok,err=pcall(function()
-  -- Prepara a nova cena antes de tocar a atual: asset negado não apaga o mapa.
+  -- Prepara malhas antes de tocar a atual: asset negado não apaga o mapa.
   oldTokens=api("snapshot").itens
   stage=Rules.build(f.cena.geometry or {})
   local replacements={}
@@ -209,9 +209,9 @@ ctl.OnServerInvoke=function(p,action,arg)
    return view(p,nextBank)
   elseif action=="salvar" then
    if not find(b,arg.id) then error("Crie ou selecione uma pasta para salvar a cena.") end
-   sceneBusy=true
-   local captured,snapshot=pcall(capture);sceneBusy=false
-   if not captured then error(snapshot) end
+   sceneBusy=true;rem:SetAttribute("CenaCarregando",true)
+   local captured,snapshot=pcall(capture);sceneBusy=false;rem:SetAttribute("CenaCarregando",false)
+   if not captured then warn("[Nexora Map] Salvar: "..tostring(snapshot));error(snapshot) end
    local nextBank=copy(b);find(nextBank,arg.id).cena=snapshot;persist(p,nextBank)
    activeOwner=p.UserId;activeId=arg.id;return view(p,nextBank)
   elseif action=="carregar" then
@@ -229,4 +229,4 @@ ctl.OnServerInvoke=function(p,action,arg)
  return success and result or {erro=tostring(result)}
 end
 Players.PlayerRemoving:Connect(function(p) last[p]=nil end)
-print("[Nexora] MapServer V4.0: cenas por usuário, salvamento confirmado e troca gradual.")
+print("[Nexora] MapServer V4.1: cenas por usuário, salvamento confirmado e troca gradual.")

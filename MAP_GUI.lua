@@ -1,4 +1,4 @@
--- Nexora V4.0 | LocalScript MapGui em StarterPlayerScripts
+-- Nexora V4.1 | LocalScript MapGui em StarterPlayerScripts
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local UIS=game:GetService("UserInputService")
@@ -8,7 +8,7 @@ local rem=RS:WaitForChild("OrdemRemotes",25)
 local get=rem and rem:WaitForChild("MapasDados",15)
 local control=rem and rem:WaitForChild("MapasControl",15)
 local events=rem and rem:WaitForChild("MapasAviso",15)
-if not get or not control or not events then warn("[Nexora] Instale MapServer e CenaRegras V4.0.");return end
+if not get or not control or not events then warn("[Nexora] Instale MapServer e CenaRegras V4.1.");return end
 local C={bg=Color3.fromRGB(8,11,22),card=Color3.fromRGB(23,33,58),white=Color3.fromRGB(232,240,255),cyan=Color3.fromRGB(110,170,195),red=Color3.fromRGB(210,75,90)}
 local function make(cl,props,parent) local o=Instance.new(cl);for k,v in pairs(props or {}) do o[k]=v end;o.Parent=parent;return o end
 local function round(o) make("UICorner",{CornerRadius=UDim.new(0,8)},o) end
@@ -20,7 +20,7 @@ local oldModal=pg:FindFirstChild("NexoraMapModalGui");if oldModal then oldModal:
 local modalGui=make("ScreenGui",{Name="NexoraMapModalGui",ResetOnSpawn=false,IgnoreGuiInset=true,DisplayOrder=600,ZIndexBehavior=Enum.ZIndexBehavior.Sibling},pg)
 local old=pg:FindFirstChild("NexoraMapGui");if old then old:Destroy() end
 local gui=make("ScreenGui",{Name="NexoraMapGui",ResetOnSpawn=false,IgnoreGuiInset=true,DisplayOrder=435,ZIndexBehavior=Enum.ZIndexBehavior.Sibling},pg)
-local board=make("Frame",{Name="BoardMap",AnchorPoint=Vector2.new(0,.5),Position=UDim2.new(0,12,.5,0),Size=UDim2.fromOffset(540,430),BackgroundColor3=C.bg,BorderSizePixel=0,Visible=false,Active=true,ClipsDescendants=true},gui);round(board)
+local board=make("Frame",{Name="BoardMap",AnchorPoint=Vector2.new(0,.5),Position=UDim2.new(0,12,.5,0),Size=UDim2.fromOffset(360,430),BackgroundColor3=C.bg,BorderSizePixel=0,Visible=false,Active=true,ClipsDescendants=true},gui);round(board)
 make("UIStroke",{Color=C.cyan,Thickness=1.5},board)
 local scale=make("UIScale",{Scale=1},board)
 make("TextLabel",{Name="TituloMap",Position=UDim2.fromOffset(12,7),Size=UDim2.new(1,-130,0,28),Text="MAP — CENAS",TextColor3=C.cyan,TextSize=16,Font=Enum.Font.GothamBold,TextXAlignment=Enum.TextXAlignment.Left,BackgroundTransparency=1},board)
@@ -54,9 +54,15 @@ invoke=function(action,arg)
   local ok,d=pcall(function() return control:InvokeServer(action,arg) end)
   busy=false
   if not ok or type(d)~="table" then status.Text="Falha de comunicação.";return end
-  if d.erro then status.Text=d.erro;return end
+  if d.erro then
+   status.Text=d.erro;warn("[Nexora Map] "..tostring(d.erro))
+   local panel=box("Operação não concluída",d.erro)
+   button(panel,"FecharErroMapa","Fechar",UDim2.new(0,14,1,-58),UDim2.new(1,-28,0,42),closeModal,92)
+   return
+  end
   data=d
   if d.criado then selected=d.criado end
+  if action=="salvar" and selected then expanded[selected]=true end
   render()
   status.Text=action=="salvar" and "Cena salva na nuvem." or action=="carregar" and "Cena carregada — sem colisão." or action=="apagarCena" and "Cena atual apagada; pastas salvas preservadas." or "Pronto."
  end)
@@ -89,9 +95,14 @@ render=function()
    visited[f.id]=true
    local entry=f;local line,indent=row("PastaCena_"..f.id,depth)
    local arrow=button(line,"SetaCena_"..f.id,expanded[f.id] and "v" or ">",UDim2.fromOffset(indent,0),UDim2.fromOffset(40,40),function() expanded[entry.id]=not expanded[entry.id];render() end)
-   local name=button(line,"NomeCena_"..f.id,f.nome,UDim2.fromOffset(indent+42,0),UDim2.new(1,-indent-44,0,40),function() folderClick(entry) end)
+   local name=button(line,"NomeCena_"..f.id,f.nome..(f.salva and "  • salva" or ""),UDim2.fromOffset(indent+42,0),UDim2.new(1,-indent-44,0,40),function() folderClick(entry) end)
    name.TextXAlignment=Enum.TextXAlignment.Left;name.BackgroundColor3=selected==f.id and Color3.fromRGB(34,67,92) or C.card
    if expanded[f.id] or query~="" then
+    if f.salva then
+     local scene,off=row("CenaSalva_"..f.id,depth+1)
+     local b=button(scene,"CarregarCena_"..f.id,"Cena salva ("..tostring(#(f.itens or {})).." objetos)",UDim2.fromOffset(off+12,0),UDim2.new(1,-off-14,0,40),function() folderClick(entry) end)
+     b.TextXAlignment=Enum.TextXAlignment.Left
+    end
     draw(f.id,depth+1)
     for _,item in ipairs(f.itens or {}) do
      if query=="" or f.nome:lower():find(query,1,true) or item.nome:lower():find(query,1,true) or item.tipo:lower():find(query,1,true) then
@@ -125,7 +136,7 @@ local function layout()
  local vp=workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280,720)
  local compact=vp.X<900 or vp.Y<620;local side=compact and 38 or 54
  icon.Size=UDim2.fromOffset(side,side);icon.Position=UDim2.new(1,-(compact and 10 or 14),0,(compact and 12 or 18)+5*(side+10))
- local w=math.min(540,math.max(280,vp.X-76));local h=math.min(430,math.max(220,vp.Y-124))
+ local w=math.min(360,math.max(280,vp.X-76));local h=math.min(430,math.max(220,vp.Y-124))
  board.Size=UDim2.fromOffset(w,h);scale.Scale=math.min(1,(vp.X-24)/w,(vp.Y-124)/h)
  icon.Visible=p:GetAttribute("NexoraPapel")=="Mestre"
  if not icon.Visible then board.Visible=false;closeModal() end
