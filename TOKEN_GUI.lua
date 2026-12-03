@@ -1,4 +1,4 @@
--- Nexora V3.2.7 - pacote completo
+-- Nexora V3.5 - pacote completo
 --[[
 TIPO: LocalScript
 ONDE: StarterPlayer > StarterPlayerScripts
@@ -12,6 +12,11 @@ local UIS = game:GetService("UserInputService")
 local RunService = game:GetService("RunService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ContentProvider = game:GetService("ContentProvider")
+
+local function entradaTouch()
+ local ok,value=pcall(function() return UIS.PreferredInput==Enum.PreferredInput.Touch end)
+ return ok and value==true
+end
 
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -317,7 +322,7 @@ local btnAcao = {}
 local acoes = {
 	{ chave = "revelar", texto = "Revelar", cor = COR.ciano },
 	{ chave = "apagar", texto = "Apagar", cor = COR.ruim },
-	{ chave = "redim", texto = "Redimensionar", cor = COR.roxo },
+	{ chave = "redim", texto = "Red", cor = COR.roxo },
  { chave = "colisao", texto = "Colisão", cor = COR.ciano },
  { chave = "travar", texto = "Travar", cor = COR.roxo },
 }
@@ -380,18 +385,18 @@ criar("UIStroke", { Color = COR.ciano, Thickness = 2, Transparency = 0.25 }, btn
 local btnCam=criar("TextButton",{Name="BotaoCam",AnchorPoint=Vector2.new(1,0),Text="Cam",Size=UDim2.fromOffset(54,54),BackgroundColor3=COR.painel,TextColor3=COR.branco,TextSize=13,Font=Enum.Font.GothamBold,BorderSizePixel=0,ZIndex=10,Visible=false},gui)
 canto(8,btnCam);criar("UIStroke",{Color=COR.ciano,Thickness=2,Transparency=.25},btnCam)
 btnCam.Activated:Connect(function()
- if _G.Nexora_CamClique then _G.Nexora_CamClique() else warn("[Nexora] Instale CamGui e CamServer da V3.2.7.") end
+ if _G.Nexora_CamClique then _G.Nexora_CamClique() else warn("[Nexora] Instale CamGui e CamServer da V3.5.") end
 end)
 local tituloOpcoes=criar("TextLabel",{Name="TituloOpcoes",Text="Opções",BackgroundTransparency=1,TextColor3=COR.branco,TextSize=12,Font=Enum.Font.GothamMedium,TextXAlignment=Enum.TextXAlignment.Left},painel)
 local function ajustarTamanhos()
  local cam=workspace.CurrentCamera
  local vp=(cam and cam.ViewportSize) or Vector2.new(1280,720)
- local celular=UIS.TouchEnabled==true and UIS.KeyboardEnabled~=true
- local bw=math.min(celular and 320 or 520,math.max(240,vp.X-24))
+ local celular=UIS.TouchEnabled==true and (UIS.KeyboardEnabled~=true or entradaTouch())
+ local bw=math.min(celular and 320 or 520,math.max(240,vp.X-(celular and 76 or 24)))
  local bh=math.min(460,math.max(300,vp.Y*.64))
  painel.Size=UDim2.fromOffset(bw,bh)
- escala.Scale=math.min(1,math.max(.1,(vp.Y-24)/bh),math.max(.1,(vp.X-24)/bw))
- if celular and vp.X<600 then escala.Scale=math.min(escala.Scale,(vp.X*.58)/bw) end
+ escala.Scale=math.min(1,math.max(.1,(vp.Y-(celular and 124 or 24))/bh),math.max(.1,(vp.X-24)/bw))
+
  painel.AnchorPoint=Vector2.new(0,.5)
  painel.Position=UDim2.new(0,12,.5,0)
  -- Coluna esquerda permanente de pastas; catalogo e opcoes a direita.
@@ -399,12 +404,13 @@ local function ajustarTamanhos()
  local folderW=celular and 92 or 128
  local rightX=folderW+8
  local rightW=bw-16-rightX
- local actionSide=math.min(baixo and 40 or 56,math.floor((rightW-8)/3))
- local resizeH=36
- local actionsH=2*actionSide+8+resizeH+6
+ local actionGap=4
+ local actionWidth=bw-16
+ local actionSide=math.min(celular and 48 or (baixo and 40 or 56),math.floor((actionWidth-3*actionGap)/4))
+ local actionsH=2*actionSide+actionGap
  local actionTop=bh-16-32-8-actionsH
  abas.Position=UDim2.fromOffset(0,28)
- abas.Size=UDim2.new(0,folderW,1,-68)
+ abas.Size=UDim2.fromOffset(folderW,math.max(40,actionTop-54))
  abas.ScrollBarThickness=3
  local foldersLayout=abas:FindFirstChildOfClass("UIListLayout")
  if foldersLayout then foldersLayout.VerticalAlignment=Enum.VerticalAlignment.Top end
@@ -417,18 +423,16 @@ local function ajustarTamanhos()
   gridLayout.CellSize=UDim2.fromOffset(cell,cell)
   gridLayout.FillDirectionMaxCells=count
  end
- tituloOpcoes.Position=UDim2.fromOffset(rightX,actionTop-22)
- tituloOpcoes.Size=UDim2.fromOffset(rightW,18)
+ tituloOpcoes.Position=UDim2.fromOffset(0,actionTop-22)
+ tituloOpcoes.Size=UDim2.fromOffset(actionWidth,18)
  btnCriar.Size=UDim2.fromOffset(rightW,32)
- local start=rightX+math.max(0,(rightW-(3*actionSide+8))/2)
- local compactActions={"revelar","apagar","colisao","travar"}
- btnAcao.redim.Size=UDim2.fromOffset(rightW,resizeH)
- btnAcao.redim.Position=UDim2.fromOffset(rightX,actionTop)
- btnAcao.redim.TextSize=12
+ -- Grade fixa: quatro colunas e duas linhas, sem duplicar acoes.
+ local start=math.max(0,(actionWidth-(4*actionSide+3*actionGap))/2)
+ local compactActions={"revelar","apagar","redim","colisao","travar"}
  for i,key in ipairs(compactActions) do
   local btn=btnAcao[key]
   btn.Size=UDim2.fromOffset(actionSide,actionSide)
-  btn.Position=UDim2.fromOffset(start+((i-1)%3)*(actionSide+4),actionTop+resizeH+6+math.floor((i-1)/3)*(actionSide+8))
+  btn.Position=UDim2.fromOffset(start+((i-1)%4)*(actionSide+actionGap),actionTop+math.floor((i-1)/4)*(actionSide+actionGap))
   btn.TextSize=celular and 10 or 11
  end
  local lado=celular and 38 or 54
@@ -700,7 +704,7 @@ atualizarGrade = function()
     if item.pista then prepararFacesPista(clone) end
     if clone:IsA("BasePart") then local wrap=Instance.new("Model");clone.Parent=wrap;wrap.PrimaryPart=clone;clone=wrap end
     for _,o in ipairs(clone:GetDescendants()) do
-     if o:IsA("LuaSourceContainer") then o:Destroy()
+     if o:IsA("LuaSourceContainer") or o:IsA("Light") then o:Destroy()
      elseif o:IsA("BasePart") then o.LocalTransparencyModifier=0;if original:GetAttribute("ImagemPista")==true then o.Transparency=1 end end
     end
     clone.Parent=vp
@@ -1035,7 +1039,7 @@ local function criarVisual(m)
     if p:IsA("MeshPart") then pcall(function() p.RenderFidelity=Enum.RenderFidelity.Precise end) end
 				donoDoVisual[p] = m
 				table.insert(v.partes, p)
-			elseif p:IsA("LuaSourceContainer") or p:IsA("ClickDetector") then
+			elseif p:IsA("LuaSourceContainer") or p:IsA("Light") or p:IsA("ClickDetector") then
 				p:Destroy()
 			end
 		end
@@ -1326,7 +1330,7 @@ local function terminarArrasto(enviar)
 	end
 end
 
--- V3.2.7: plano estavel da V3.2.7, limite por gesto e clique sem deslocamento.
+-- V3.5: plano estavel da V3.5, limite por gesto e clique sem deslocamento.
 local LIMITE_ARRASTO=30 -- studs a partir do inicio; Alt remove somente este limite
 local function iniciarArrasto(m,x,y,pontoPego)
  local cam=workspace.CurrentCamera
@@ -1397,7 +1401,9 @@ RunService.RenderStepped:Connect(function()
 end)
 
 -- Controles de toque: nunca aparecem num PC apenas por sua janela ser pequena.
-local touchBar=criar("Frame",{Name="ControlesTokenMobile",AnchorPoint=Vector2.new(.5,0),Position=UDim2.new(.5,0,0,12),Size=UDim2.fromOffset(210,44),BackgroundColor3=COR.painel,BorderSizePixel=0,Visible=false,ZIndex=80},gui)
+local oldTouch=playerGui:FindFirstChild("NexoraTokenTouchGui");if oldTouch then oldTouch:Destroy() end
+local touchGui=criar("ScreenGui",{Name="NexoraTokenTouchGui",ResetOnSpawn=false,IgnoreGuiInset=true,DisplayOrder=500,ZIndexBehavior=Enum.ZIndexBehavior.Sibling},playerGui)
+local touchBar=criar("Frame",{Name="ControlesTokenMobile",AnchorPoint=Vector2.new(.5,0),Position=UDim2.new(.5,0,0,12),Size=UDim2.fromOffset(210,44),BackgroundColor3=COR.painel,BorderSizePixel=0,Visible=false,ZIndex=80},touchGui)
 canto(9,touchBar)
 local touchBtns={}
 for i,item in ipairs({{"1","aparencia",1,42},{"2","aparencia",2,42},{"luz","luz",nil,64},{"T","inverter",nil,42}}) do
@@ -1405,15 +1411,22 @@ for i,item in ipairs({{"1","aparencia",1,42},{"2","aparencia",2,42},{"luz","luz"
  local btn=criar("TextButton",{Name="Mobile_"..item[1],Text=item[1],Position=UDim2.fromOffset(x,4),Size=UDim2.fromOffset(item[4],36),BackgroundColor3=COR.card,TextColor3=COR.branco,TextSize=15,Font=Enum.Font.GothamBold,BorderSizePixel=0,ZIndex=81},touchBar);canto(6,btn)
  btn.Activated:Connect(function()
   local m=selecionada
-  if m and m.Parent and souDono(m) and m:GetAttribute("SelecionadorId")==player.UserId then pecaControl:FireServer(item[2],m,item[3]) end
+  if m and m.Parent and souDono(m) and (m:GetAttribute("SelecionadorId")==nil or m:GetAttribute("SelecionadorId")==player.UserId) then pecaControl:FireServer(item[2],m,item[3]) end
  end)
  touchBtns[item[1]]=btn
 end
 RunService.RenderStepped:Connect(function()
  local m=selecionada
- local mobile=UIS.TouchEnabled==true and UIS.KeyboardEnabled~=true
- local selected=m and m.Parent and m:GetAttribute("SelecionadorId")==player.UserId and souDono(m)
+ local mobile=UIS.TouchEnabled==true and (UIS.KeyboardEnabled~=true or entradaTouch())
+ local lock=m and m:GetAttribute("SelecionadorId")
+ local selected=m and m.Parent and (lock==nil or lock==player.UserId) and souDono(m)
  touchBar.Visible=mobile and selected and not guideOverlay and not formulario and not _G.Nexora_UIBloqueada or false
+ local vp=workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280,720)
+ touchBar.AnchorPoint=Vector2.new(.5,1)
+ touchBar.Position=UDim2.new(.5,0,1,-12)
+ local sc=touchBar:FindFirstChildOfClass("UIScale")
+ if not sc then sc=criar("UIScale",{Scale=1},touchBar) end
+ sc.Scale=math.min(1,math.max(.1,(vp.X-24)/210))
  if selected then
   local image=m:GetAttribute("Tipo")=="img"
   for _,n in ipairs({"1","2","T"}) do touchBtns[n].Visible=image end
@@ -1427,8 +1440,8 @@ end)
 --==============================================================
 -- CLIQUE NO MAPA
 --==============================================================
--- V3.2.7: touchpad exclusivo de pecas; o dedo nao precisa acompanhar a hitbox.
-local function celularReal() return UIS.TouchEnabled==true and UIS.KeyboardEnabled~=true end
+-- V3.5: touchpad exclusivo de pecas; o dedo nao precisa acompanhar a hitbox.
+local function celularReal() return UIS.TouchEnabled==true and (UIS.KeyboardEnabled~=true or entradaTouch()) end
 local pad=criar("Frame",{Name="ControlePecaTouch",AnchorPoint=Vector2.new(0,.5),Position=UDim2.new(0,12,.5,0),Size=UDim2.fromOffset(178,216),BackgroundColor3=COR.painel,Visible=false,ZIndex=70},gui);canto(10,pad)
 criar("TextLabel",{Position=UDim2.fromOffset(8,4),Size=UDim2.new(1,-16,0,24),Text="Mover seleção",TextColor3=COR.ciano,TextSize=13,BackgroundTransparency=1,ZIndex=71},pad)
 local area=criar("TextButton",{Name="AreaTouchPeca",Position=UDim2.fromOffset(8,32),Size=UDim2.fromOffset(162,128),Text="Arraste aqui",TextColor3=COR.branco,TextSize=15,BackgroundColor3=COR.card,AutoButtonColor=false,Active=true,ZIndex=71},pad);canto(8,area)
@@ -1652,7 +1665,7 @@ task.spawn(function()
 	end
 end)
 
--- V3.2.7: 1/2 escolhem aparencia, T inverte, Z gira 180 e F alterna luz.
+-- V3.5: 1/2 escolhem aparencia, T inverte, Z gira 180 e F alterna luz.
 
 --==============================================================
 -- BOTOES DO BOARD
@@ -2197,7 +2210,7 @@ do
  canto(9,btn);criar("UIStroke",{Color=COR.ciano,Thickness=1},btn)
  local function layout()
   local cam=workspace.CurrentCamera;local vp=cam and cam.ViewportSize
-  local mobile=UIS.TouchEnabled and (not UIS.KeyboardEnabled or (vp and vp.X<900))
+  local mobile=UIS.TouchEnabled and (not UIS.KeyboardEnabled or entradaTouch())
   btn.AnchorPoint=Vector2.new(0,1)
   btn.Position=UDim2.new(0,14,1,-14)
  end
@@ -2209,7 +2222,7 @@ do
   local box=criar("Frame",{AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Size=UDim2.new(1,-24,1,-32),BackgroundColor3=COR.fundo,BorderSizePixel=0,ZIndex=111},guideOverlay)
   criar("UISizeConstraint",{MaxSize=Vector2.new(520,560)},box);canto(12,box)
   criar("UIStroke",{Color=COR.ciano,Thickness=1.5},box)
-  criar("TextLabel",{Position=UDim2.fromOffset(14,8),Size=UDim2.new(1,-60,0,48),Text="Nexora Tabletop\nGuide • Versao 3.2.7",TextXAlignment=Enum.TextXAlignment.Left,BackgroundTransparency=1,TextColor3=COR.ciano,TextSize=17,Font=Enum.Font.GothamBold,ZIndex=112},box)
+  criar("TextLabel",{Position=UDim2.fromOffset(14,8),Size=UDim2.new(1,-60,0,48),Text="Nexora Tabletop\nGuide • Versao 3.5",TextXAlignment=Enum.TextXAlignment.Left,BackgroundTransparency=1,TextColor3=COR.ciano,TextSize=17,Font=Enum.Font.GothamBold,ZIndex=112},box)
   local x=criar("TextButton",{Position=UDim2.new(1,-38,0,10),Size=UDim2.fromOffset(28,28),Text="X",BackgroundColor3=COR.card,TextColor3=COR.branco,ZIndex=112},box)
   x.Activated:Connect(function() guideOverlay:Destroy();guideOverlay=nil end)
   local sc=criar("ScrollingFrame",{Position=UDim2.fromOffset(14,65),Size=UDim2.new(1,-28,1,-79),BackgroundTransparency=1,BorderSizePixel=0,AutomaticCanvasSize=Enum.AutomaticSize.Y,CanvasSize=UDim2.fromOffset(0,0),ScrollBarThickness=4,ZIndex=112},box)
@@ -2233,12 +2246,13 @@ do
    {"Cam","Mestre: Players OFF/ON, Camera Livre e Seguir Camera. Player: Camera Livre se autorizado. O avatar invisivel acompanha a camera e reaparece no ponto final ao sair."},
    {"Tres pontinhos","No card: organizar ou apagar do board. Na pasta: renomear ou apagar a pasta. Apagar pasta preserva os tokens."},
    {"Apagar / Revelar","Apagar no board remove uma peca do mapa. Revelar e exclusivo do Mestre. Vermelho: oculto; verde: revelado; azul: selecionado."},
-   {"Redimensionar","Ative o modo e arraste uma das quatro bolinhas. Models mantem escala proporcional."},
+   {"Red","Ative o modo e arraste uma das quatro bolinhas. Models mantem escala proporcional."},
    {"Adicionar — Tokens / Modelos","Escolha Tokens para cadastrar as faces ou Modelos para informar nome e ID. Models importados entram em 3DModelos."},
    {"ATR — Atributos","Primeira aba da ficha: Agilidade, Força, Vigor, Intelecto e Presença. Clique no numero para editar; cada ponto vale um d20."},
    {"PER — Testes de pericia","Clique no nome da pericia para rolar os d20 do atributo. O maior dado + bonus forma o teste. T marca treinamento nas pericias restritas."},
    {"Historico / critico","A direita da ficha ficam os ultimos 10 testes daquele Player. Todos os d20 que tiram 20 aparecem em vermelho neon."},
    {"Defesa / Esquiva","Na aba Atributos, cada linha soma seus tres campos. Resistencias e Deslocamento ficam abaixo."},
+   {"Map — Mapas","Mestre: explorador somente leitura de Workspace.Mapas. Navegue pelos objetos, volte ao nivel anterior e atualize; a pasta e criada pelo servidor se nao existir."},
    {"Ini — Inimigos","Mestre: fichas de inimigos em pastas coloridas com 12 cores. Clique na ficha para editar; tres pontinhos renomeiam, mudam de pasta ou excluem."},
    {"Tkn / Fic / Clima","Tkn abre o board. Fic abre a ficha; Mestre acessa fichas dos Players. Clima fica disponivel ao Mestre."},
    {"Movimento e salvamento","Clique seleciona sem mover. Arrasto limitado a 30 studs por gesto; segure ALT para mover sem limite de distancia. Colisao ON continua bloqueando o percurso. Persistencia requer DataStore ativo."},

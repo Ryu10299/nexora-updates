@@ -1,9 +1,9 @@
 {
   "product": "Nexora Tabletop",
-  "version": "3.2.7",
+  "version": "3.5.0",
   "channel": "stable",
   "minimum_installer_version": "1.0.0",
-  "release_notes": "V3.2.7: Tkn reduzido, Redimensionar dedicado e alcas acessiveis, salvamento confirmado/retries/encerramento, Tarde mais escura, pistas com resolucao de adesivos e texturas.",
+  "release_notes": "V3.5 oficial: Tkn 4x2 e Red, explorador Mapas, controles mobile 1/2/luz/T e limpeza de scripts e luzes em modelos.",
   "files": [
     {
       "name": "CAM_GUI",
@@ -109,6 +109,20 @@
       "instance_name": "UIResponsiva",
       "type": "LocalScript",
       "target": "StarterPlayerScripts"
+    },
+    {
+      "name": "MAP_GUI",
+      "path": "MAP_GUI.lua",
+      "instance_name": "MapGui",
+      "type": "LocalScript",
+      "target": "StarterPlayerScripts"
+    },
+    {
+      "name": "MAP_SERVIDOR",
+      "path": "MAP_SERVIDOR.lua",
+      "instance_name": "MapServer",
+      "type": "Script",
+      "target": "ServerScriptService"
     }
   ]
 }

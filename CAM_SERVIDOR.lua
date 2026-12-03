@@ -1,4 +1,4 @@
--- Nexora V3.2.7 | Script: CamServer em ServerScriptService
+-- Nexora V3.5 | Script: CamServer em ServerScriptService
 -- Permissoes e personagem no servidor; somente o Mestre lider envia o enquadramento.
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
@@ -164,4 +164,4 @@ Players.PlayerRemoving:Connect(function(p)
 end)
 for _,p in ipairs(Players:GetPlayers()) do ligar(p) end
 game:BindToClose(function() for p in pairs(backups) do restaurar(p) end end)
-print("[Nexora] CamServer V3.2.7 pronto")
+print("[Nexora] CamServer V3.5 pronto")

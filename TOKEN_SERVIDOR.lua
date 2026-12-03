@@ -1,4 +1,4 @@
--- Nexora V3.2.7 - pacote completo
+-- Nexora V3.5 - pacote completo
 --[[
 TIPO: Script
 ONDE: ServerScriptService
@@ -144,7 +144,7 @@ local function normalizar(id)
 	return "rbxassetid://" .. num
 end
 
--- Catalogo V3.2.7: definicoes independentes das pecas colocadas no mapa.
+-- Catalogo V3.5: definicoes independentes das pecas colocadas no mapa.
 local function encontrarToken(p, id)
  if type(id)~="string" then return nil end
  for _,t in ipairs(boardDe(p).tokens) do if t.id==id then return t end end
@@ -182,7 +182,7 @@ end
 local function pastaPistas() return pastaEm(workspace,"Pistas") end
 local function limparModelo(m)
  for _, v in ipairs(m:GetDescendants()) do
-  if v:IsA("LuaSourceContainer") then v:Destroy()
+  if v:IsA("LuaSourceContainer") or v:IsA("Light") then v:Destroy()
   elseif v:IsA("BasePart") then v.Anchored=true;v.CanCollide=false;v.CanTouch=false;v.CanQuery=false end
  end
 end
@@ -1197,7 +1197,7 @@ end)
 
 carregar()
 
-remotes:SetAttribute("NexoraTokenVersao","3.2.7")
+remotes:SetAttribute("NexoraTokenVersao","3.5")
 print("[OrdemP] TokenServer pronto (" .. #pecasFolder:GetChildren() .. " pecas no mapa)")
 if not temStore then
 	print("[OrdemP] TokenServer: ligue Enable Studio Access to API Services pra salvar")

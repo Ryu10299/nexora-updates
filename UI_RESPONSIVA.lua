@@ -1,14 +1,14 @@
--- Nexora V3.2.7 | LocalScript UIResponsiva em StarterPlayer > StarterPlayerScripts
+-- Nexora V3.5 | LocalScript UIResponsiva em StarterPlayer > StarterPlayerScripts
 -- Estilo quadrado de cantos arredondados; controles externos nunca cobrem boards.
 local Players=game:GetService("Players")
 local Run=game:GetService("RunService")
 local pg=Players.LocalPlayer:WaitForChild("PlayerGui")
-local boards={Menu=true,Board=true,BoardIni=true,BoardCam=true,BoardClima=true,Painel=true,
+local boards={Menu=true,Board=true,BoardIni=true,BoardMap=true,BoardCam=true,BoardClima=true,Painel=true,
  ExaminadorPista=true,BoardCentral=true,AdicionarTipo=true,ConfirmarLimparMapa=true,
  GuideOverlay=true,TelaElemento=true,TelaEntrada=true,ModalIni=true,CadastroToken=true,EscolhaAdicionar=true}
 local modals={ExaminadorPista=true,ConfirmarLimparMapa=true,GuideOverlay=true,
  TelaElemento=true,TelaEntrada=true,ModalIni=true,CadastroToken=true,EscolhaAdicionar=true}
-local outside={BotaoClima=true,BotaoFic=true,BotaoTkn=true,BotaoCam=true,BotaoIni=true,
+local outside={BotaoClima=true,BotaoFic=true,BotaoTkn=true,BotaoCam=true,BotaoIni=true,BotaoMap=true,
  Guide=true,GuideBotao=true,Alca1=true,Alca2=true,Alca3=true,Alca4=true,BolinhaRedim1=true,BolinhaRedim2=true,BolinhaRedim3=true,BolinhaRedim4=true}
 local watched={}
 local saved={}
@@ -41,7 +41,7 @@ local function style(o)
 end
 for _,o in ipairs(pg:GetDescendants()) do style(o) end
 pg.DescendantAdded:Connect(function(o) task.defer(function() if o.Parent then style(o) end end) end)
-local rail={BotaoClima=0,BotaoFic=1,BotaoTkn=2,BotaoCam=3,BotaoIni=4}
+local rail={BotaoClima=0,BotaoFic=1,BotaoTkn=2,BotaoCam=3,BotaoIni=4,BotaoMap=5}
 local function refinarRail(o,vp)
  if not rail[o.Name] or not o:IsA("TextButton") then return end
  local compact=vp.X<900 or vp.Y<620
@@ -60,7 +60,7 @@ local function refinarRail(o,vp)
  stroke.Color=Color3.fromRGB(110,170,195);stroke.Thickness=1;stroke.Transparency=.35
 end
 _G.Nexora_FecharBoards=function(exceto)
- local callbacks={tokens={_G.Nexora_TokenBoard,false},camera={_G.Nexora_CamFechar},clima={_G.ClimaFechar},ficha={_G.Ordem_AlternarQuadro,false},inimigos={_G.Nexora_InimigosAbrir,false}}
+ local callbacks={tokens={_G.Nexora_TokenBoard,false},camera={_G.Nexora_CamFechar},clima={_G.ClimaFechar},ficha={_G.Ordem_AlternarQuadro,false},inimigos={_G.Nexora_InimigosAbrir,false},mapas={_G.Nexora_MapAbrir,false}}
  for name,entry in pairs(callbacks) do if name~=exceto and type(entry[1])=="function" then pcall(entry[1],entry[2]) end end
 end
 local function visible(o)
@@ -135,9 +135,12 @@ Run:BindToRenderStep("NexoraUIComposicao",Enum.RenderPriority.Last.Value+10,func
      end
     end
     local resizeHandle=o.Name:match("^BolinhaRedim") or o.Name:match("^Alca%d")
+    local tokenActions=o.Name=="ControlesTokenMobile"
+    -- A barra de acoes tem faixa inferior propria: boards comuns nao a ocultam.
     local hide=full
+    if tokenActions then hide=modalAberto end
     for _,b in ipairs(active) do
-     if o~=b and not o:IsDescendantOf(b) and intersection(o,b) then hide=true end
+     if not tokenActions and o~=b and not o:IsDescendantOf(b) and intersection(o,b) then hide=true end
     end
     if resizeHandle or o.Name=="CamRapida" or o.Name=="MoverCameraTouch" or o.Name=="ControlesTokenMobile" or o.Name=="ControlePecaTouch" then
      if hide then o.Visible=false end

@@ -1,4 +1,4 @@
--- Nexora V3.2.7 - pacote completo
+-- Nexora V3.5 - pacote completo
 --[[
 TIPO: Script
 ONDE: ServerScriptService
@@ -16,7 +16,7 @@ if not modRegras or not modRegras:IsA("ModuleScript") then
 end
 local okRegras,Regras=pcall(require,modRegras)
 if not okRegras or type(Regras)~="table" or type(Regras.turnoSnapshot)~="function" then
- warn("[Nexora] FichaRegras incorreto/desatualizado: atualize com o arquivo V3.2.7. "..tostring(Regras))
+ warn("[Nexora] FichaRegras incorreto/desatualizado: atualize com o arquivo V3.5. "..tostring(Regras))
  return
 end
 local function ehInimigo(alvo)
@@ -948,7 +948,7 @@ task.spawn(function()
  turnosCarregando=false
  turnoAtualizado:FireAllClients(Regras.turnoSnapshot(estadoTurnos))
 end)
-print("[OrdemP] FichaServer V3.2.7 pronto (ficha + inimigos + combate + turnos)")
+print("[OrdemP] FichaServer V3.5 pronto (ficha + inimigos + combate + turnos)")
 
 local function salvarTodasFichas()
  local donosSalvos={}
