@@ -1,9 +1,9 @@
 {
   "product": "Nexora Tabletop",
-  "version": "3.5.0",
+  "version": "4.0.0",
   "channel": "stable",
   "minimum_installer_version": "1.0.0",
-  "release_notes": "V3.5 oficial: Tkn 4x2 e Red, explorador Mapas, controles mobile 1/2/luz/T e limpeza de scripts e luzes em modelos.",
+  "release_notes": "V4.0: gerenciador de cenas por usuario, pastas hierarquicas, salvar/apagar, Aceitar/Recusar, carga gradual sem colisao e snapshots de modelos/pistas.",
   "files": [
     {
       "name": "CAM_GUI",
@@ -122,6 +122,13 @@
       "path": "MAP_SERVIDOR.lua",
       "instance_name": "MapServer",
       "type": "Script",
+      "target": "ServerScriptService"
+    },
+    {
+      "name": "CENA_REGRAS",
+      "path": "CENA_REGRAS.lua",
+      "instance_name": "CenaRegras",
+      "type": "ModuleScript",
       "target": "ServerScriptService"
     }
   ]

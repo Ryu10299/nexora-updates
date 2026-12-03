@@ -1,4 +1,4 @@
--- Nexora V3.5 - pacote completo
+-- Nexora V4.0 - pacote completo
 --[[
 TIPO: ModuleScript
 ONDE: ReplicatedStorage

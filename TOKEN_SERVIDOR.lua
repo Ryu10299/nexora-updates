@@ -1,4 +1,4 @@
--- Nexora V3.5 - pacote completo
+-- Nexora V4.0 - pacote completo
 --[[
 TIPO: Script
 ONDE: ServerScriptService
@@ -121,6 +121,7 @@ local function podeMexer(p, m, movimento)
 end
 
 selecionar.OnServerInvoke = function(p, m)
+ if remotes:GetAttribute("CenaCarregando")==true then return false end
  if m == nil then liberar(p); return true end
  if typeof(m) ~= "Instance" or not m:IsA("Model") or m.Parent ~= pecasFolder then return false end
  if not podeMexer(p, m, true) then return false end
@@ -144,7 +145,7 @@ local function normalizar(id)
 	return "rbxassetid://" .. num
 end
 
--- Catalogo V3.5: definicoes independentes das pecas colocadas no mapa.
+-- Catalogo V4.0: definicoes independentes das pecas colocadas no mapa.
 local function encontrarToken(p, id)
  if type(id)~="string" then return nil end
  for _,t in ipairs(boardDe(p).tokens) do if t.id==id then return t end end
@@ -325,7 +326,7 @@ local function aplicar(m)
  base.CFrame = CFrame.new(fx, fy + (m:GetAttribute("Invertido")==true and -BASE_ALT/2 or BASE_ALT/2), fz)*CFrame.Angles(0,0,math.pi/2+(m:GetAttribute("Invertido")==true and math.pi or 0))
  corpo.CanCollide=false
 	-- o pe SEMPRE colide (mesmo escondido): e ele que segura o token de pe
-	base.CanCollide = COLIDE and m:GetAttribute("Tipo")~="obj"
+	base.CanCollide = COLIDE and m:GetAttribute("Tipo")~="obj" and m:GetAttribute("CenaSemColisao")~=true
 	base.CanQuery = false
 	base.CanTouch = false
 	base.Transparency = 1
@@ -449,7 +450,7 @@ local function serializarPecas()
      aparencia=m:GetAttribute("Aparencia") or 1,invertido=m:GetAttribute("Invertido")==true,
      rotacaoInicial=m:GetAttribute("RotacaoInicial") or m:GetAttribute("RotacaoY") or 0,
      rotacao=tonumber(m:GetAttribute("RotacaoY")) or 0,
-     livre=m:GetAttribute("MovimentoLivre")==true,colisao=m:GetAttribute("Colisao")==true,travado=m:GetAttribute("Travado")==true,
+     livre=m:GetAttribute("MovimentoLivre")==true,colisao=m:GetAttribute("Colisao")==true,travado=m:GetAttribute("Travado")==true,semColisao=m:GetAttribute("CenaSemColisao")==true,
      pista=m:GetAttribute("Pista")==true,pistaId=m:GetAttribute("PistaId"),
 					r = m:GetAttribute("Revelado") == true,
 					l = m:GetAttribute("Luz") == true,
@@ -461,8 +462,25 @@ local function serializarPecas()
 	return lista
 end
 
+local function regrasCenas()
+ local mod=script.Parent:FindFirstChild("CenaRegras")
+ if not mod or not mod:IsA("ModuleScript") then return nil end
+ local ok,r=pcall(require,mod);return ok and r or nil
+end
+local function salvarFonteCena(m)
+ if m:GetAttribute("NexoraCenaFonte")~=true then return nil end
+ local r=regrasCenas();if not r then return nil end
+ local ok,nodes=pcall(r.capture,{m});return ok and nodes or nil
+end
+local function restaurarFonteCena(v,parent)
+ local r=regrasCenas();if not r then return false end
+ local ok,roots=pcall(r.build,v.nodes)
+ if not ok or #roots~=1 then return false end
+ local m=roots[1];m.Name=v.nome;m:SetAttribute("NexoraCenaFonte",true);m:SetAttribute("CatalogoOculto",true);m.Parent=parent;return true
+end
 local ultimoSalve = 0
 local function salvar(agora)
+ if remotes:GetAttribute("CenaCarregando")==true then return end
 	if not temStore then return end
 	if not agora and not mudou then return end
 	if not agora and os.clock() - ultimoSalve < 3 then return end
@@ -472,13 +490,16 @@ local function salvar(agora)
 	pcall(function()
 		store:SetAsync("tabuleiro", { v = 2, pecas = serializarPecas() })
   local catalogo={};for _,m in ipairs(pastaPistas():GetChildren()) do
-   if m:GetAttribute("ImagemPista")==true then
+   local nodes=salvarFonteCena(m)
+   if nodes then table.insert(catalogo,{nome=m.Name,nodes=nodes})
+   elseif m:GetAttribute("ImagemPista")==true then
     table.insert(catalogo,{nome=m.Name,oculto=m:GetAttribute("CatalogoOculto")==true,imagem=true,frente=m:GetAttribute("Frente"),tras=m:GetAttribute("Tras")})
    else local id=tonumber(m:GetAttribute("AssetId"));if id then table.insert(catalogo,{nome=m.Name,id=id,oculto=m:GetAttribute("CatalogoOculto")==true}) end end
   end
   store:SetAsync("catalogoPistas",catalogo)
   local modelos={};for _,m in ipairs(pastaObjetos():GetChildren()) do
-   local id=tonumber(m:GetAttribute("AssetId"));if id then table.insert(modelos,{nome=m.Name,id=id,dono=m:GetAttribute("CatalogoDono"),oculto=m:GetAttribute("CatalogoOculto")==true}) end
+   local nodes=salvarFonteCena(m)
+   local id=tonumber(m:GetAttribute("AssetId"));if nodes then table.insert(modelos,{nome=m.Name,nodes=nodes}) elseif id then table.insert(modelos,{nome=m.Name,id=id,dono=m:GetAttribute("CatalogoDono"),oculto=m:GetAttribute("CatalogoOculto")==true}) end
   end
   store:SetAsync("catalogoModelos",modelos)
 	end)
@@ -490,48 +511,15 @@ local function salvar(agora)
 	end)
 end
 
-local function carregar()
-	if not temStore then
-		print("[OrdemP] TokenServer: DataStore desligado (nao vai salvar)")
-		return
-	end
-
-	-- Restaura as fontes antes das pecas para os clientes nao perderem a geometria.
- local okmods,mods=pcall(function() return store:GetAsync("catalogoModelos") end)
- if okmods and type(mods)=="table" then
-  for i,v in ipairs(mods) do
-   if i>300 then break end
-   if type(v)=="table" and type(v.nome)=="string" and tonumber(v.id) and not pastaObjetos():FindFirstChild(v.nome) then
-    local loaded,model=carregarAsset(tonumber(v.id))
-    if loaded and model then limparModelo(model);model.Name=v.nome;model:SetAttribute("AssetId",tonumber(v.id));model:SetAttribute("CatalogoDono",tonumber(v.dono));model:SetAttribute("CatalogoOculto",v.oculto==true);model.Parent=pastaObjetos() end
-   end
-  end
- end
- local okcat,cat=pcall(function() return store:GetAsync("catalogoPistas") end)
- if okcat and type(cat)=="table" then
-  for i,v in ipairs(cat) do
-   if i>300 then break end
-   if type(v)=="table" and type(v.nome)=="string" and #v.nome<=48 and v.imagem==true and not pastaPistas():FindFirstChild(v.nome) then
-    local f,t=normalizar(v.frente),normalizar(v.tras)
-    if f and t then f=resolverImagem(f);t=resolverImagem(t);local m=criarPistaImagem(v.nome,f,t);if m then m:SetAttribute("CatalogoOculto",v.oculto==true);m.Parent=pastaPistas() end end
-   elseif type(v)=="table" and type(v.nome)=="string" and #v.nome<=48 and tonumber(v.id) and not pastaPistas():FindFirstChild(v.nome) then
-    local ok,model=carregarAsset(tonumber(v.id))
-    if ok and model then
-     limparPista(model)
-     model.Name=v.nome;model:SetAttribute("CatalogoOculto",v.oculto==true);model:SetAttribute("AssetId",tonumber(v.id));model:SetAttribute("Pista",true);model.Parent=pastaPistas()
-    else warn("[Nexora] Pista nao pode ser recarregada: "..v.nome) end
-   end
-  end
- end
- local ok, dados = pcall(function() return store:GetAsync("tabuleiro") end)
-	if ok and type(dados) == "table" and type(dados.pecas) == "table" then
-		for _, it in ipairs(dados.pecas) do
-			local pos = Vector3.new(tonumber(it.x) or 0, tonumber(it.y) or 0, tonumber(it.z) or 0)
-			local tipo = (it.t == "obj") and "obj" or "img"
-			local w = tonumber(it.w) or PECA_W
-			local h = tonumber(it.h) or PECA_H
-			local m=montar(tipo, it.v or "", pos, w, h, it.r == true, it.l == true, tonumber(it.d) or 0)
-   m:SetAttribute("MovimentoLivre",it.livre==true);m:SetAttribute("Colisao",it.colisao==true);m:SetAttribute("Travado",it.travado==true)
+local function reconstruir(it,semColisao)
+ if type(it)~="table" then return nil end
+ 	local pos = Vector3.new(tonumber(it.x) or 0, tonumber(it.y) or 0, tonumber(it.z) or 0)
+ 	local tipo = (it.t == "obj") and "obj" or "img"
+ 	local w = tonumber(it.w) or PECA_W
+ 	local h = tonumber(it.h) or PECA_H
+ 	local m=montar(tipo, it.v or "", pos, w, h, it.r == true, it.l == true, tonumber(it.d) or 0)
+   m:SetAttribute("CenaSemColisao",semColisao==true or it.semColisao==true)
+   m:SetAttribute("MovimentoLivre",it.livre==true);m:SetAttribute("Colisao",not semColisao and it.colisao==true);m:SetAttribute("Travado",it.travado==true)
    if it.profundidade then m:SetAttribute("D",tonumber(it.profundidade)) end
    m:SetAttribute("Invertido",it.invertido==true)
    if it.invertido==true then local base=m:FindFirstChild("Base");base.CFrame=CFrame.new(pos.X,pos.Y-BASE_ALT/2,pos.Z)*CFrame.Angles(0,0,math.pi/2) end
@@ -545,7 +533,49 @@ local function carregar()
     if it.aparencia==2 and m:GetAttribute("frente2") and m:GetAttribute("costas2") then m:SetAttribute("Aparencia",2) end
    end
    aplicar(m)
-		end
+ return m
+end
+
+local function carregar()
+	if not temStore then
+		print("[OrdemP] TokenServer: DataStore desligado (nao vai salvar)")
+		return
+	end
+
+	-- Restaura as fontes antes das pecas para os clientes nao perderem a geometria.
+ local okmods,mods=pcall(function() return store:GetAsync("catalogoModelos") end)
+ if okmods and type(mods)=="table" then
+  for i,v in ipairs(mods) do
+   if i>300 then break end
+   if type(v)=="table" and type(v.nome)=="string" and type(v.nodes)=="table" and not pastaObjetos():FindFirstChild(v.nome) then
+    restaurarFonteCena(v,pastaObjetos())
+   elseif type(v)=="table" and type(v.nome)=="string" and tonumber(v.id) and not pastaObjetos():FindFirstChild(v.nome) then
+    local loaded,model=carregarAsset(tonumber(v.id))
+    if loaded and model then limparModelo(model);model.Name=v.nome;model:SetAttribute("AssetId",tonumber(v.id));model:SetAttribute("CatalogoDono",tonumber(v.dono));model:SetAttribute("CatalogoOculto",v.oculto==true);model.Parent=pastaObjetos() end
+   end
+  end
+ end
+ local okcat,cat=pcall(function() return store:GetAsync("catalogoPistas") end)
+ if okcat and type(cat)=="table" then
+  for i,v in ipairs(cat) do
+   if i>300 then break end
+   if type(v)=="table" and type(v.nome)=="string" and type(v.nodes)=="table" and not pastaPistas():FindFirstChild(v.nome) then
+    restaurarFonteCena(v,pastaPistas())
+   elseif type(v)=="table" and type(v.nome)=="string" and #v.nome<=48 and v.imagem==true and not pastaPistas():FindFirstChild(v.nome) then
+    local f,t=normalizar(v.frente),normalizar(v.tras)
+    if f and t then f=resolverImagem(f);t=resolverImagem(t);local m=criarPistaImagem(v.nome,f,t);if m then m:SetAttribute("CatalogoOculto",v.oculto==true);m.Parent=pastaPistas() end end
+   elseif type(v)=="table" and type(v.nome)=="string" and #v.nome<=48 and tonumber(v.id) and not pastaPistas():FindFirstChild(v.nome) then
+    local ok,model=carregarAsset(tonumber(v.id))
+    if ok and model then
+     limparPista(model)
+     model.Name=v.nome;model:SetAttribute("CatalogoOculto",v.oculto==true);model:SetAttribute("AssetId",tonumber(v.id));model:SetAttribute("Pista",true);model.Parent=pastaPistas()
+    else warn("[Nexora] Pista nao pode ser recarregada: "..v.nome) end
+   end
+  end
+ end
+ local ok, dados = pcall(function() return store:GetAsync("tabuleiro") end)
+	if ok and type(dados) == "table" and type(dados.pecas) == "table" then
+		for _, it in ipairs(dados.pecas) do reconstruir(it) end
 	end
 
 	local okp, pp = pcall(function() return store:GetAsync("papeis") end)
@@ -774,6 +804,7 @@ end)
 -- ACOES
 --==============================================================
 pecaControl.OnServerEvent:Connect(function(p, acao, a, b, c)
+ if remotes:GetAttribute("CenaCarregando")==true then return end
 	if type(acao) ~= "string" then return end
 
 	if acao == "papel" then
@@ -1160,6 +1191,7 @@ getDados.OnServerInvoke = function(p)
 end
 
 RunService.Heartbeat:Connect(function(dt)
+ if remotes:GetAttribute("CenaCarregando")==true then movimentacoes={};return end
  for p,estado in pairs(movimentacoes) do
   local m=estado.m
   if not p.Parent or not m or not m.Parent or m:GetAttribute("SelecionadorId")~=p.UserId or m:GetAttribute("Travado")==true or not podeMexer(p,m,true) then movimentacoes[p]=nil
@@ -1184,6 +1216,57 @@ Players.PlayerRemoving:Connect(function(p)
 	salvar(true)
 end)
 
+--==============================================================
+-- CENAS (API interna para MapServer)
+--==============================================================
+local ServerStorage=game:GetService("ServerStorage")
+local mapasAviso=remote("MapasAviso","RemoteEvent")
+local cenasApi=ServerStorage:FindFirstChild("NexoraCenas")
+if not cenasApi or not cenasApi:IsA("BindableFunction") then
+ if cenasApi then cenasApi:Destroy() end
+ cenasApi=Instance.new("BindableFunction");cenasApi.Name="NexoraCenas";cenasApi.Parent=ServerStorage
+end
+local carregandoCena=false
+local cenasProntas=false
+local function limparPecas()
+ for m,v in pairs(cacheColisao) do v.clone:Destroy();cacheColisao[m]=nil end
+ for _,m in ipairs(pecasFolder:GetChildren()) do if m:IsA("Model") then m:Destroy() end end
+end
+local function carregarCena(itens,restaurar)
+ if carregandoCena then return false,"Uma cena ja esta carregando." end
+ if type(itens)~="table" then return false,"Dados da cena invalidos." end
+ if #itens>LIMITE_TOTAL then return false,"A cena excede o limite de pecas." end
+ carregandoCena=true
+ local total=#itens;local feitos=0;local falhas=0
+ local ok,err=pcall(function()
+  for p in pairs(selecionados) do liberar(p) end
+  limparPecas();task.wait(.25)
+  for i=1,total,6 do
+   for j=i,math.min(i+5,total) do
+    local m=reconstruir(itens[j],not restaurar)
+    if m then if not restaurar then m:SetAttribute("Colisao",false) end;m:SetAttribute("Entrando",true);feitos=feitos+1 else falhas=falhas+1 end
+   end
+   mapasAviso:FireAllClients({tipo="progresso",atual=feitos,total=total})
+   task.wait(.12)
+  end
+  for _,m in ipairs(pecasFolder:GetChildren()) do if m:IsA("Model") and not restaurar then m:SetAttribute("Colisao",false) end end
+  task.delay(5,function() for _,m in ipairs(pecasFolder:GetChildren()) do if m:IsA("Model") then m:SetAttribute("Entrando",false) end end end)
+ end)
+ carregandoCena=false
+ if ok then mudou=true end
+ mapasAviso:FireAllClients({tipo="pronto",ok=ok,erro=err,total=total,falhas=falhas})
+ return ok,err
+end
+cenasApi.OnInvoke=function(acao,dados)
+ if acao=="snapshot" then return {ok=true,itens=serializarPecas()} end
+ if acao=="carregar" then return carregarCena(dados) end
+ if acao=="restaurar" then return carregarCena(dados,true) end
+ if acao=="limpar" then limparPecas();mudou=true;salvar(true);return true end
+ if acao=="commit" then mudou=true;salvar(true);return true end
+ if acao=="estado" then return {pronto=cenasProntas,carregando=carregandoCena,total=#pecasFolder:GetChildren()} end
+ return false,"Acao interna desconhecida."
+end
+
 game:BindToClose(function()
 	salvar(true)
 end)
@@ -1196,8 +1279,9 @@ task.spawn(function()
 end)
 
 carregar()
+cenasProntas=true
 
-remotes:SetAttribute("NexoraTokenVersao","3.5")
+remotes:SetAttribute("NexoraTokenVersao","4.0")
 print("[OrdemP] TokenServer pronto (" .. #pecasFolder:GetChildren() .. " pecas no mapa)")
 if not temStore then
 	print("[OrdemP] TokenServer: ligue Enable Studio Access to API Services pra salvar")

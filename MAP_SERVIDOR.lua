@@ -1,75 +1,232 @@
--- Nexora Tabletop V3.5 oficial
--- Script | ServerScriptService | MapServer
--- Explorador somente leitura, restrito ao Mestre e a Workspace.Mapas.
+-- Nexora V4.0 | Script: MapServer em ServerScriptService
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
+local SS=game:GetService("ServerStorage")
+local DS=game:GetService("DataStoreService")
+local Http=game:GetService("HttpService")
+local Rules=require(script.Parent:WaitForChild("CenaRegras"))
 local function ensure(parent,name,class)
  local o=parent:FindFirstChild(name)
- if o then
-  if not o:IsA(class) then warn("[Nexora] Objeto incompatível: "..name);return nil end
-  return o
+ if o and not o:IsA(class) then error("Objeto incompatível: "..name) end
+ if not o then o=Instance.new(class);o.Name=name;o.Parent=parent end
+ return o
+end
+local root=ensure(workspace,"Mapas","Folder")
+local rem=ensure(RS,"OrdemRemotes","Folder")
+local get=ensure(rem,"MapasDados","RemoteFunction")
+local ctl=ensure(rem,"MapasControl","RemoteFunction")
+local notice=ensure(rem,"MapasAviso","RemoteEvent")
+local store
+pcall(function() store=DS:GetDataStore("Nexora_Cenas_v4") end)
+local banks={};local locks={};local last={};local sceneBusy=false
+local activeId=nil;local activeOwner=nil
+local function api(action,payload)
+ local f=SS:FindFirstChild("NexoraCenas")
+ if not f or not f:IsA("BindableFunction") then error("Atualize TokenServer V4.0.") end
+ return f:Invoke(action,payload)
+end
+local function copy(t)
+ if type(t)~="table" then return t end
+ local r={};for k,v in pairs(t) do r[k]=copy(v) end;return r
+end
+local function bank(p)
+ local k=tostring(p.UserId)
+ if banks[k] then return banks[k] end
+ if locks[k] then error("Pastas ainda carregando.") end
+ locks[k]=true
+ local ok,value=false,nil
+ if store then
+  for attempt=1,3 do
+   ok,value=pcall(function() local opt=Instance.new("DataStoreGetOptions");opt.UseCache=false;return store:GetAsync("usuario_"..k,opt) end)
+   if ok then break end;task.wait(attempt)
+  end
  end
- o=Instance.new(class);o.Name=name;o.Parent=parent;return o
+ locks[k]=nil
+ if not ok then error("Não foi possível ler as cenas. Confira API Services; dados antigos preservados.") end
+ local b=value==nil and {v=4,pastas={}} or value
+ if type(b)~="table" or type(b.pastas)~="table" then error("Banco de cenas inválido; não será sobrescrito.") end
+ banks[k]=b;return b
 end
-local function root() return ensure(workspace,"Mapas","Folder") end
-root()
-local rem=ensure(RS,"OrdemRemotes","Folder");if not rem then return end
-local browse=ensure(rem,"MapasDados","RemoteFunction");if not browse then return end
-local ids=setmetatable({},{__mode="k"})
-local objects=setmetatable({},{__mode="v"})
-local sequence=0
-local function id(o,r)
- if o==r then return "root" end
- if not ids[o] then sequence=sequence+1;ids[o]="map_"..sequence;objects[ids[o]]=o end
- return ids[o]
+local function find(b,id)
+ for _,f in ipairs(b.pastas) do if f.id==id then return f end end
+ return nil
 end
-local last={}
-local function details(o)
- local d={{campo="Nome",valor=o.Name},{campo="Classe",valor=o.ClassName}}
- local function add(name)
-  local ok,v=pcall(function() return o[name] end)
-  if ok then table.insert(d,{campo=name,valor=tostring(v)}) end
+local function summaries(s)
+ local items={}
+ for _,t in ipairs(s and s.tokens or {}) do
+  local name=t.nomeCena or (t.token and t.token.nome) or t.v or "Objeto"
+  table.insert(items,{nome=name,tipo=t.pista and "Pistas" or (t.t=="obj" and "Modelo" or "Tokens")})
  end
- if o:IsA("BasePart") then
-  for _,n in ipairs({"Position","Size","Anchored","CanCollide","Transparency"}) do add(n) end
- elseif o:IsA("Light") then
-  for _,n in ipairs({"Enabled","Brightness","Color","Shadows"}) do add(n) end
- elseif o:IsA("Decal") or o:IsA("Texture") then add("Texture")
- elseif o:IsA("ValueBase") then add("Value") end
- return d
+ for _,item in ipairs(Rules.summaries(s and s.geometry or {})) do table.insert(items,item) end
+ return items
 end
-browse.OnServerInvoke=function(player,nodeId,offset)
- if player:GetAttribute("NexoraPapel")~="Mestre" then return {erro="Explorador disponível apenas ao Mestre."} end
- local now=os.clock()
- if last[player] and now-last[player]<.15 then return {erro="Aguarde um instante.",limite=true} end
- last[player]=now
- local r=root();if not r then return {erro="Workspace.Mapas existe, mas não é uma Folder. Renomeie esse objeto antes de usar Map."} end
- if nodeId~=nil and type(nodeId)~="string" then return {erro="Nó inválido."} end
- local node=(not nodeId or nodeId=="root") and r or objects[nodeId]
- if not node or (node~=r and not node:IsDescendantOf(r)) then return {erro="Objeto removido ou fora de Mapas.",removido=true} end
- offset=tonumber(offset) or 0
- if offset~=offset or offset<0 or offset>100000 or offset%1~=0 then return {erro="Página inválida."} end
- local children=node:GetChildren()
- table.sort(children,function(a,b)
-  local af,bf=a:IsA("Folder") or a:IsA("Model"),b:IsA("Folder") or b:IsA("Model")
-  if af~=bf then return af end
-  if a.Name~=b.Name then return a.Name:lower()<b.Name:lower() end
-  if a.ClassName~=b.ClassName then return a.ClassName<b.ClassName end
-  return id(a,r)<id(b,r)
- end)
+local function view(p,b)
+ local folders={}
+ for _,f in ipairs(b.pastas) do table.insert(folders,{id=f.id,nome=f.nome,parent=f.parent,salva=f.cena~=nil,itens=summaries(f.cena)}) end
+ return {pastas=folders,atual=activeOwner==p.UserId and activeId or nil,carregando=sceneBusy,owner=p.UserId}
+end
+local function mirror(p,b)
+ local name="UID_"..p.UserId
+ local old=root:FindFirstChild(name)
+ if old and old:GetAttribute("NexoraGerenciado")~=true then return end
+ if old then old:Destroy() end
+ local folder=ensure(root,name,"Folder");folder:SetAttribute("Dono",p.UserId);folder:SetAttribute("NexoraGerenciado",true)
+ local made={}
+ for _,f in ipairs(b.pastas) do local o=Instance.new("Folder");o.Name=f.nome;o:SetAttribute("CenaId",f.id);o:SetAttribute("Dono",p.UserId);made[f.id]=o end
+ for _,f in ipairs(b.pastas) do
+  local o=made[f.id];o.Parent=made[f.parent] or folder
+  for i,item in ipairs(summaries(f.cena)) do local v=Instance.new("StringValue");v.Name=item.nome;v.Value=item.tipo;v:SetAttribute("Tipo",item.tipo);v.Parent=o end
+ end
+end
+local function persist(p,b)
+ if not store then error("DataStore indisponível; cena não foi salva.") end
+ local encoded=Http:JSONEncode(b)
+ if #encoded>3500000 then error("Suas cenas excedem 3,5 MB. Reduza objetos ou exclua cenas antigas.") end
+ local ok,err=false,nil
+ for attempt=1,4 do
+  ok,err=pcall(function() store:UpdateAsync("usuario_"..p.UserId,function() return b end) end)
+  if ok then break end;task.wait(math.min(attempt,3))
+ end
+ if not ok then error("Falha ao gravar cenas; alterações anteriores preservadas: "..tostring(err)) end
+ banks[tostring(p.UserId)]=b;mirror(p,b)
+end
+local EXCLUDE={Mapas=true,OrdemPecas=true,["3DModelos"]=true,Pistas=true,NexoraColisoes=true,NexoraVisualTokens=true,Camera=true,Terrain=true}
+local function roots()
  local entries={}
- for i=offset+1,math.min(#children,offset+150) do
-  local o=children[i]
-  table.insert(entries,{id=id(o,r),nome=o.Name,classe=o.ClassName,filhos=#o:GetChildren()})
+ for _,o in ipairs(workspace:GetChildren()) do
+  local character=Players:GetPlayerFromCharacter(o)
+  if not EXCLUDE[o.Name] and o:GetAttribute("NexoraGerenciado")~=true and not o:IsA("Camera") and not o:IsA("Terrain") and not character then table.insert(entries,o) end
  end
- local crumbs={};local current=node
- while current do
-  table.insert(crumbs,1,{id=id(current,r),nome=current.Name})
-  if current==r then break end;current=current.Parent
+ return entries
+end
+local function capture()
+ local state=api("estado");if not state.pronto then error("TokenServer ainda está carregando.") end;if state.carregando then error("Uma cena está carregando.") end
+ local snap=api("snapshot");if not snap.ok then error("Falha ao ler tokens.") end
+ local sources={};local seen={};local sourceNames={}
+ for _,item in ipairs(snap.itens) do
+  if item.t=="obj" then
+   local kind=item.pista and "Pistas" or "3DModelos";local key=kind..":"..item.v
+   if not seen[key] then
+    local lib=workspace:FindFirstChild(kind);local source=lib and lib:FindFirstChild(item.v)
+   if source then sourceNames[key]=source:GetAttribute("NomeCenaOriginal") or source.Name end
+    if not source then error("Fonte do modelo/pista ausente: "..tostring(item.v)) end
+    local display=source:GetAttribute("NomeCenaOriginal") or source.Name
+    sources[#sources+1]={key=key,kind=kind,name=display,nodes=Rules.capture({source})};seen[key]=true
+   end
+   item.nomeCena=sourceNames[key]
+  end
  end
- return {id=id(node,r),nome=node.Name,classe=node.ClassName,parent=node~=r and id(node.Parent,r) or nil,
-  caminho=crumbs,propriedades=details(node),itens=entries,total=#children,offset=offset,
-  proxima=offset+150<#children and offset+150 or nil}
+ return {tokens=snap.itens,geometry=Rules.capture(roots()),sources=sources}
+end
+local function fadeRoots(entries,hidden)
+ for _,o in ipairs(entries) do
+  local all={o};for _,d in ipairs(o:GetDescendants()) do table.insert(all,d) end
+  for _,d in ipairs(all) do if d:IsA("BasePart") then d.CanCollide=false;d.CanTouch=false end end
+ end
+end
+local function loadScene(p,f)
+ if not api("estado").pronto then error("TokenServer ainda está carregando.") end
+ if sceneBusy then error("Uma troca de cena já está em andamento.") end
+ if not f.cena then error("Esta pasta ainda não tem cena salva. Use Salvar primeiro.") end
+ sceneBusy=true;rem:SetAttribute("CenaCarregando",true)
+ local stage={};local sources={};local old=roots();local oldTokens={};local oldFlags={};local changed=false
+ for _,o in ipairs(old) do local all={o};for _,d in ipairs(o:GetDescendants()) do all[#all+1]=d end;for _,d in ipairs(all) do if d:IsA("BasePart") then oldFlags[d]={d.CanCollide,d.CanTouch} end end end
+ local function cleanup() for _,o in ipairs(stage) do if o.Parent==nil then o:Destroy() end end;for _,s in ipairs(sources) do if s.obj.Parent==nil then s.obj:Destroy() end end end
+ local ok,err=pcall(function()
+  -- Prepara a nova cena antes de tocar a atual: asset negado não apaga o mapa.
+  oldTokens=api("snapshot").itens
+  stage=Rules.build(f.cena.geometry or {})
+  local replacements={}
+  for _,s in ipairs(f.cena.sources or {}) do
+   local rebuilt=Rules.build(s.nodes);if #rebuilt~=1 then error("Fonte de cena inválida") end
+   local o=rebuilt[1];o.Name="__Cena_"..Http:GenerateGUID(false);o:SetAttribute("CatalogoOculto",true);o:SetAttribute("NexoraCenaFonte",true);o:SetAttribute("NomeCenaOriginal",s.name)
+   sources[#sources+1]={obj=o,kind=s.kind};replacements[s.key]=o.Name
+  end
+  local tokens=copy(f.cena.tokens or {})
+  for _,t in ipairs(tokens) do if t.t=="obj" then t.v=replacements[(t.pista and "Pistas" or "3DModelos")..":"..t.v] or t.v end;t.colisao=false end
+  changed=true
+  for _,s in ipairs(sources) do s.obj.Parent=ensure(workspace,s.kind,"Folder") end
+  fadeRoots(old);for _,o in ipairs(old) do o.Parent=nil end
+  notice:FireAllClients({tipo="inicio",nome=f.nome})
+  local restored,why=api("carregar",tokens)
+  if not restored then error(why or "Falha ao carregar tokens") end
+  for i,o in ipairs(stage) do
+   fadeRoots({o});o:SetAttribute("NexoraCenaId",f.id);o.Parent=workspace
+   notice:FireAllClients({tipo="progresso",atual=i,total=#stage,nome=f.nome})
+   task.wait(.12)
+  end
+  for _,o in ipairs(old) do o:Destroy() end
+  local keep={};for _,source in ipairs(sources) do keep[source.obj]=true end
+  for _,kind in ipairs({"3DModelos","Pistas"}) do
+   local lib=workspace:FindFirstChild(kind)
+   if lib then for _,o in ipairs(lib:GetChildren()) do if o:GetAttribute("NexoraCenaFonte")==true and not keep[o] then o:Destroy() end end end
+  end
+  activeId=f.id;activeOwner=p.UserId
+ end)
+ if not ok then
+  for _,o in ipairs(stage) do pcall(function() o:Destroy() end) end
+  for _,s in ipairs(sources) do pcall(function() s.obj:Destroy() end) end
+  for _,o in ipairs(old) do if not o.Parent then o.Parent=workspace end end
+  for part,flags in pairs(oldFlags) do pcall(function() part.CanCollide=flags[1];part.CanTouch=flags[2] end) end
+  if changed then pcall(function() api("restaurar",oldTokens) end) end
+  cleanup()
+ end
+ sceneBusy=false;rem:SetAttribute("CenaCarregando",false)
+ if ok then pcall(function() api("commit") end) end
+ notice:FireAllClients({tipo="fim",ok=ok,erro=not ok and tostring(err) or nil,nome=f.nome})
+ if not ok then error(err) end
+end
+get.OnServerInvoke=function(p)
+ if p:GetAttribute("NexoraPapel")~="Mestre" then return {erro="Apenas o Mestre pode gerenciar a cena compartilhada."} end
+ if last[p] and os.clock()-last[p]<.3 then return {erro="Aguarde um instante."} end;last[p]=os.clock()
+ local ok,result=pcall(function() local b=bank(p);mirror(p,b);return view(p,b) end)
+ return ok and result or {erro=tostring(result)}
+end
+ctl.OnServerInvoke=function(p,action,arg)
+ if p:GetAttribute("NexoraPapel")~="Mestre" then return {erro="Apenas o Mestre pode gerenciar a cena compartilhada."} end
+ if type(action)~="string" or type(arg)~="table" then return {erro="Pedido inválido."} end
+ local key=tostring(p.UserId)
+ if locks[key] then return {erro="Uma operação já está em andamento."} end
+ local ok,b=pcall(function() return bank(p) end);if not ok then return {erro=tostring(b)} end
+ locks[key]=true
+ local success,result=pcall(function()
+  if sceneBusy then error("Aguarde o carregamento terminar.") end
+  if action=="criar" then
+   local name=type(arg.nome)=="string" and arg.nome:match("^%s*(.-)%s*$") or ""
+   if name=="" or #name>60 then error("Nome deve ter de 1 a 60 bytes.") end
+   if #b.pastas>=60 then error("Limite de 60 pastas por usuário.") end
+   if arg.parent and not find(b,arg.parent) then error("Pasta pai inválida.") end
+   for _,f in ipairs(b.pastas) do if f.parent==arg.parent and f.nome==name then error("Já existe uma pasta com esse nome neste nível.") end end
+   local nextBank=copy(b);local id=Http:GenerateGUID(false)
+   table.insert(nextBank.pastas,{id=id,nome=name,parent=arg.parent});persist(p,nextBank)
+   local d=view(p,nextBank);d.criado=id;return d
+  elseif action=="excluir" then
+   if not find(b,arg.id) then error("Pasta inválida ou de outro usuário.") end
+   local removed={[arg.id]=true};local changed=true
+   while changed do changed=false;for _,f in ipairs(b.pastas) do if f.parent and removed[f.parent] and not removed[f.id] then removed[f.id]=true;changed=true end end end
+   local nextBank=copy(b);local keep={};for _,f in ipairs(nextBank.pastas) do if not removed[f.id] then keep[#keep+1]=f end end;nextBank.pastas=keep;persist(p,nextBank)
+   if activeOwner==p.UserId and removed[activeId] then activeId=nil end
+   return view(p,nextBank)
+  elseif action=="salvar" then
+   if not find(b,arg.id) then error("Crie ou selecione uma pasta para salvar a cena.") end
+   sceneBusy=true
+   local captured,snapshot=pcall(capture);sceneBusy=false
+   if not captured then error(snapshot) end
+   local nextBank=copy(b);find(nextBank,arg.id).cena=snapshot;persist(p,nextBank)
+   activeOwner=p.UserId;activeId=arg.id;return view(p,nextBank)
+  elseif action=="carregar" then
+   local f=find(b,arg.id);if not f then error("Pasta inválida ou de outro usuário.") end
+   loadScene(p,f);return view(p,b)
+  elseif action=="apagarCena" then
+   sceneBusy=true
+   local done,why=pcall(function() fadeRoots(roots());for _,o in ipairs(roots()) do o:Destroy() end;api("limpar") end)
+   sceneBusy=false;if not done then error(why) end
+   activeId=nil;activeOwner=nil;return view(p,b)
+  end
+  error("Ação inválida.")
+ end)
+ locks[key]=nil
+ return success and result or {erro=tostring(result)}
 end
 Players.PlayerRemoving:Connect(function(p) last[p]=nil end)
-print("[Nexora] MapServer V3.5 pronto; Workspace.Mapas, somente leitura.")
+print("[Nexora] MapServer V4.0: cenas por usuário, salvamento confirmado e troca gradual.")

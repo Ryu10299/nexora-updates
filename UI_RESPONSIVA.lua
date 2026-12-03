@@ -1,13 +1,13 @@
--- Nexora V3.5 | LocalScript UIResponsiva em StarterPlayer > StarterPlayerScripts
+-- Nexora V4.0 | LocalScript UIResponsiva em StarterPlayer > StarterPlayerScripts
 -- Estilo quadrado de cantos arredondados; controles externos nunca cobrem boards.
 local Players=game:GetService("Players")
 local Run=game:GetService("RunService")
 local pg=Players.LocalPlayer:WaitForChild("PlayerGui")
 local boards={Menu=true,Board=true,BoardIni=true,BoardMap=true,BoardCam=true,BoardClima=true,Painel=true,
  ExaminadorPista=true,BoardCentral=true,AdicionarTipo=true,ConfirmarLimparMapa=true,
- GuideOverlay=true,TelaElemento=true,TelaEntrada=true,ModalIni=true,CadastroToken=true,EscolhaAdicionar=true}
+ GuideOverlay=true,TelaElemento=true,TelaEntrada=true,ModalIni=true,ModalMapa=true,CadastroToken=true,EscolhaAdicionar=true}
 local modals={ExaminadorPista=true,ConfirmarLimparMapa=true,GuideOverlay=true,
- TelaElemento=true,TelaEntrada=true,ModalIni=true,CadastroToken=true,EscolhaAdicionar=true}
+ TelaElemento=true,TelaEntrada=true,ModalIni=true,ModalMapa=true,CadastroToken=true,EscolhaAdicionar=true}
 local outside={BotaoClima=true,BotaoFic=true,BotaoTkn=true,BotaoCam=true,BotaoIni=true,BotaoMap=true,
  Guide=true,GuideBotao=true,Alca1=true,Alca2=true,Alca3=true,Alca4=true,BolinhaRedim1=true,BolinhaRedim2=true,BolinhaRedim3=true,BolinhaRedim4=true}
 local watched={}
