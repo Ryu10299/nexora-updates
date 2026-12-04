@@ -1,4 +1,4 @@
--- Nexora V4.6 | evolução integrada da V4.2
+-- Nexora V4.7 | evolução integrada da V4.2
 local TP=game:GetService("TeleportService")
 local Run=game:GetService("RunService")
 local Players=game:GetService("Players")
@@ -26,17 +26,26 @@ function T.join(p,a)
  if a.codigo then r=R.code(a.codigo);kind="code";proof=r.codigo
  else r=R.get(a.id);kind=a.convite and "invite" or "public";proof=a.convite end
  T.validate(p.UserId,r,{kind=kind,proof=proof})
+ r=R.ensureRoute(r) -- tambem repara a rota ficticia das salas V4.6 sem recriar dados
+ T.validate(p.UserId,r,{kind=kind,proof=proof})
  local ticket=E.reserve(r,p.UserId,kind,proof)
  pending[p]={room=r.id,token=ticket.token,time=os.time()}
  local ok,err=pcall(function()
   local options=Instance.new("TeleportOptions")
-  -- API documentada atual: ID reservado gerado pelo servidor; persistido no registro da sala.
-  options.ReservedServerId=r.route
+  -- Codigo secreto retornado por ReserveServerAsync, nunca o PrivateServerId.
+  options.ReservedServerAccessCode=r.reservedAccessCode
   options:SetTeleportData({sala=r.id,ticket=ticket.token})
-  TP:TeleportAsync(C.MesaPlaceId,{p},options)
+  TP:TeleportAsync(r.destinationPlaceId,{p},options)
  end)
- if not ok then pcall(E.release,r.id,p.UserId,ticket.token);pending[p]=nil;error("Falha de teleporte. Reserva liberada; tente novamente. "..tostring(err)) end
+ if not ok then pcall(E.release,r.id,p.UserId,ticket.token);pending[p]=nil;error("Falha de teleporte. Reserva liberada; tente novamente. ") end
  return {conectando=true,mensagem="Conectando à mesa…"}
+end
+function T.destination(r,privateId,privateOwner,placeId)
+ if r.routeVersion~=1 or type(r.privateServerId)~="string" or #r.privateServerId==0
+  or r.destinationPlaceId~=placeId or privateId~=r.privateServerId or privateOwner~=0 then
+  error("Destino reservado nao corresponde a esta sala. Retorne pelo lobby.")
+ end
+ return true
 end
 function T.back(p)
  if C.LobbyPlaceId<=0 then error("Configure LobbyPlaceId.") end
@@ -47,7 +56,7 @@ TP.TeleportInitFailed:Connect(function(p,result,msg,place,options)
  if v then
   -- Uma falha atrasada não cancela uma tentativa nova.
   local data=options and options:GetTeleportData()
-  if data and data.ticket~=v.token then return end
+  if not data or data.ticket~=v.token or data.sala~=v.room then return end
   pcall(E.release,v.room,p.UserId,v.token);pending[p]=nil
  end
  if notice and p.Parent then notice:FireClient(p,{erro="Teleporte não concluído. Tente novamente ou continue no lobby."}) end

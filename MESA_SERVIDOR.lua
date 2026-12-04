@@ -1,4 +1,4 @@
--- Nexora V4.6 | evolução integrada da V4.2
+-- Nexora V4.7 | evolução integrada da V4.2
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local Run=game:GetService("RunService")
@@ -27,7 +27,7 @@ local function added(p)
   rid,token=td.sala,td.ticket
   local r=R.get(rid)
   local studio=Run:IsStudio() -- IDs no Test/Team Test diferem; acesso e ticket nunca ignorados
-  if not studio and (game.PrivateServerId~=r.route or game.PrivateServerOwnerId~=0) then error("Destino reservado não corresponde à sala.") end
+  if not studio then T.destination(r,game.PrivateServerId,game.PrivateServerOwnerId,game.PlaceId) end
   local ticket=E.ticket(rid,p.UserId,token);T.validate(p.UserId,r,ticket)
   while initializing do task.wait(.1) end
   if X.room and X.room.id~=rid then error("Outra sala já ocupa esta instância.") end

@@ -1,9 +1,9 @@
 {
   "product": "Nexora Tabletop",
-  "version": "4.6.0",
+  "version": "4.7.0",
   "channel": "stable",
   "minimum_installer_version": "1.0.0",
-  "release_notes": "V4.6: pacote unificado com todos os 35 scripts, um unico version.json e todos os arquivos na raiz. Lobby, salas persistentes, papeis automaticos, amigos/convites, cenas em blocos e migracao V4.2.",
+  "release_notes": "V4.7: reserva real com ReserveServerAsync, rota duravel por mesa, ReservedServerAccessCode no teleporte, PrivateServerId validado no destino e reparo das rotas V4.6. Pacote completo com 35 scripts e um unico manifesto.",
   "files": [
     {
       "name": "NEXORA_CONFIG",

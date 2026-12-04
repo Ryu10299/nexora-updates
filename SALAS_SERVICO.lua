@@ -1,6 +1,7 @@
--- Nexora V4.6 | evolução integrada da V4.2
+-- Nexora V4.7 | evolução integrada da V4.2
 local DS=game:GetService("DataStoreService")
 local Text=game:GetService("TextService")
+local TP=game:GetService("TeleportService")
 local U=require(script.Parent.NexoraUtil)
 local V=require(script.Parent.ParticipacaoServico)
 local S=require(script.Parent.SistemasRegistro)
@@ -10,6 +11,46 @@ local codes=DS:GetDataStore("Nexora_Codigos_v46")
 local requests=DS:GetDataStore("Nexora_Criacoes_v46")
 local public=DS:GetOrderedDataStore("Nexora_Publicas_v46")
 local R={}
+-- Codigo de acesso e PrivateServerId sao valores DIFERENTES, retornados pelo Roblox.
+local function routeReady(r)
+ return r and r.routeVersion==1 and type(r.reservedAccessCode)=="string" and #r.reservedAccessCode>0
+  and type(r.privateServerId)=="string" and #r.privateServerId>0
+  and type(r.destinationPlaceId)=="number" and r.destinationPlaceId>0
+end
+function R.ensureRoute(r)
+ if C.MesaPlaceId<=0 or C.LobbyPlaceId<=0 or C.MesaPlaceId==C.LobbyPlaceId then
+  error("Configure duas PlaceIds diferentes na mesma experiencia antes de criar ou entrar em mesas.")
+ end
+ local current=U.read(rooms,r.id)
+ if not current or (current.estado~="ativa" and current.estado~="criando") then error("Sala indisponivel.") end
+ if routeReady(current) then
+  if current.destinationPlaceId~=C.MesaPlaceId then error("A sala pertence a outra place Mesa. Restaure a configuracao original; os dados nao foram alterados.") end
+  return current
+ end
+ -- A API que cede execucao fica FORA do callback de UpdateAsync.
+ local ok,candidate=pcall(function()
+  return U.retry(function()
+   local accessCode,privateId=TP:ReserveServerAsync(C.MesaPlaceId)
+   if type(accessCode)~="string" or #accessCode==0 or type(privateId)~="string" or #privateId==0 then
+    error("Reserva invalida.")
+   end
+   return {code=accessCode,id=privateId,place=C.MesaPlaceId}
+  end)
+ end)
+ if not ok then error("Nao foi possivel reservar o servidor da mesa. Publique as places, confira as permissoes e tente novamente.") end
+ local saved=U.retry(function() return rooms:UpdateAsync(r.id,function(old)
+  if not old or (old.estado~="ativa" and old.estado~="criando") then error("Sala indisponivel.") end
+  -- Concorrencia: apenas a PRIMEIRA reserva persistida vence. Todos usam a vencedora.
+  if routeReady(old) then return old end
+  local nextRoom=U.copy(old)
+  nextRoom.reservedAccessCode=candidate.code;nextRoom.privateServerId=candidate.id
+  nextRoom.destinationPlaceId=candidate.place;nextRoom.routeVersion=1;nextRoom.route=nil
+  nextRoom.atualizada=os.time()
+  return nextRoom
+ end) end)
+ if not routeReady(saved) or saved.destinationPlaceId~=C.MesaPlaceId then error("Rota da sala incompativel com a configuracao.") end
+ return saved
+end
 function R.get(id)
  if not U.validId(id) then error("Sala inválida.") end
  local r=U.read(rooms,id)
@@ -40,9 +81,10 @@ function R.create(p,a)
  local r=U.retry(function() return rooms:UpdateAsync(id,function(old)
   return old or {id=id,dono=p.UserId,donoNome=p.Name,nome=filtered,visibilidade=op.visibilidade,
    capacidade=op.capacidade,sistema=op.sistema,elementoCriador=op.elemento,
-   schema=46,criada=op.data,atualizada=now,estado="criando",participantes=1,vinculados={[tostring(p.UserId)]=true},route=game:GetService("HttpService"):GenerateGUID(false)}
+   schema=46,criada=op.data,atualizada=now,estado="criando",participantes=1,vinculados={[tostring(p.UserId)]=true}}
  end) end)
  if r.dono~=p.UserId then error("Criação não autorizada.") end
+ r=R.ensureRoute(r) -- nunca anunciar sala nova sem reserva real persistida
  if not r.codigo then
   local code,claimed
   for attempt=1,6 do
