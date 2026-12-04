@@ -1,4 +1,4 @@
--- Nexora V4.8 | lobby enxuto, tela cheia, 3 abas
+-- Nexora V4.8.1 | lobby enxuto, tela cheia, 3 abas
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local Http=game:GetService("HttpService")
@@ -11,6 +11,7 @@ local boot=os.clock()
 while not RS:GetAttribute("NexoraPlace") and os.clock()-boot<12 do task.wait(.1) end
 if RS:GetAttribute("NexoraPlace")=="mesa" then return end
 local old=pg:FindFirstChild("NexoraLobbyGui");if old then old:Destroy() end
+local oldBg=pg:FindFirstChild("NexoraLobbyBackground");if oldBg then oldBg:Destroy() end
 local COR={fundo=Color3.fromRGB(8,11,22),painel=Color3.fromRGB(13,19,34),card=Color3.fromRGB(18,26,46),
  borda=Color3.fromRGB(42,62,104),ciano=Color3.fromRGB(0,224,255),branco=Color3.fromRGB(232,240,255),
  fraco=Color3.fromRGB(140,160,196),ruim=Color3.fromRGB(255,84,112),ok=Color3.fromRGB(70,214,160)}
@@ -18,8 +19,9 @@ local touch=UIS.TouchEnabled and not UIS.KeyboardEnabled
 local H=touch and 48 or 40
 local content
 local function create(class,props,parent)
- if parent and parent==content then props.LayoutOrder=#parent:GetChildren()+1 end
- local o=Instance.new(class);for k,v in pairs(props) do o[k]=v end;o.Parent=parent;return o
+ local o=Instance.new(class)
+ if parent and parent==content and o:IsA("GuiObject") then props.LayoutOrder=#parent:GetChildren()+1 end
+ for k,v in pairs(props) do o[k]=v end;o.Parent=parent;return o
 end
 local function style(o,borda)
  create("UICorner",{CornerRadius=UDim.new(0,10)},o)
@@ -45,7 +47,13 @@ local function box(parent,placeholder,text)
   BackgroundColor3=COR.card,TextXAlignment=Enum.TextXAlignment.Left},parent)
  create("UIPadding",{PaddingLeft=UDim.new(0,12),PaddingRight=UDim.new(0,12)},b);style(b);return b
 end
-local gui=create("ScreenGui",{Name="NexoraLobbyGui",ResetOnSpawn=false,DisplayOrder=1000,IgnoreGuiInset=false},pg)
+-- Fundo cobre TODOS os pixels; controles ficam na area segura do Roblox.
+local backdrop=create("ScreenGui",{Name="NexoraLobbyBackground",ResetOnSpawn=false,DisplayOrder=999,IgnoreGuiInset=true,
+ ScreenInsets=Enum.ScreenInsets.None,ClipToDeviceSafeArea=false},pg)
+create("Frame",{Name="FundoTelaInteira",Size=UDim2.fromScale(1,1),Position=UDim2.fromScale(0,0),
+ BackgroundColor3=COR.fundo,BorderSizePixel=0},backdrop)
+local gui=create("ScreenGui",{Name="NexoraLobbyGui",ResetOnSpawn=false,DisplayOrder=1000,IgnoreGuiInset=false,
+ ScreenInsets=Enum.ScreenInsets.CoreUISafeInsets},pg)
 local root=create("Frame",{Size=UDim2.fromScale(1,1),BackgroundColor3=COR.fundo,BorderSizePixel=0},gui)
 local header=create("Frame",{Size=UDim2.new(1,0,0,58),BackgroundColor3=COR.painel,BorderSizePixel=0},root)
 create("Frame",{Size=UDim2.new(1,0,0,1),Position=UDim2.new(0,0,1,-1),BackgroundColor3=COR.borda,BorderSizePixel=0},header)
@@ -64,7 +72,6 @@ create("UIPadding",{PaddingLeft=UDim.new(0,10),PaddingRight=UDim.new(0,10),Paddi
 content=create("ScrollingFrame",{AnchorPoint=Vector2.new(0.5,0),Position=UDim2.new(0.5,0,0,58+H+18),Size=UDim2.new(1,-20,1,-(58+H+18)-10),
  BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=4,CanvasSize=UDim2.new(),AutomaticCanvasSize=Enum.AutomaticSize.Y,
  ScrollingDirection=Enum.ScrollingDirection.Y},root)
-create("UISizeConstraint",{MaxSize=Vector2.new(760,100000)},content)
 create("UIListLayout",{Padding=UDim.new(0,10),SortOrder=Enum.SortOrder.LayoutOrder},content)
 create("UIPadding",{PaddingTop=UDim.new(0,8),PaddingBottom=UDim.new(0,24),PaddingLeft=UDim.new(0,4),PaddingRight=UDim.new(0,4)},content)
 local modal=create("Frame",{Size=UDim2.fromScale(1,1),BackgroundColor3=Color3.new(0,0,0),BackgroundTransparency=.55,Visible=false,ZIndex=60,Active=true},root)
@@ -87,7 +94,18 @@ local function call(action,a)
  if not remote then status("Servidor indisponível",true);return nil end
  if busy then return nil end
  busy=true;status("Carregando…")
- local ok,r=pcall(function() return remote:InvokeServer(action,a or {}) end);busy=false
+ local finished=false;local ok,r
+ task.spawn(function()
+  ok,r=pcall(function() return remote:InvokeServer(action,a or {}) end)
+  finished=true
+ end)
+ local deadline=os.clock()+20
+ while not finished and os.clock()<deadline and gui.Parent do task.wait(.1) end
+ busy=false
+ if not finished then
+  status("O servidor demorou a responder. Tente a aba novamente e confira o console do servidor.",true)
+  return nil -- resposta atrasada nao altera a tela de um pedido novo
+ end
  if not ok or type(r)~="table" then status("Falha de conexão",true);return nil end
  if r.erro then status(tostring(r.erro),true);return nil end
  status(r.mensagem or "Pronto");return r
