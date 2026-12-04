@@ -1,4 +1,4 @@
--- Nexora V4.7 | evolução integrada da V4.2
+-- Nexora V4.8 | evolução integrada da V4.2
 local DS=game:GetService("DataStoreService")
 local Text=game:GetService("TextService")
 local TP=game:GetService("TeleportService")
@@ -68,19 +68,19 @@ function R.create(p,a)
  if #name<1 or #name>80 or not utf8.len(name) or name:find("%c") then error("Nome deve conter de 1 a 80 bytes, sem controles.") end
  if a.visibilidade~="Pública" and a.visibilidade~="Privada" then error("Escolha a visibilidade.") end
  if type(a.capacidade)~="number" or a.capacidade%1~=0 or a.capacidade<1 or a.capacidade>C.MaxPlayers then error("Capacidade deve ser inteira, de 1 a 12.") end
- if a.sistema~=C.SystemId or not S.element(a.sistema,a.elemento) then error("Selecione Ordem Paranormal 1 e seu elemento.") end
- local fingerprint=U.hash(name..a.visibilidade..a.capacidade..a.sistema..a.elemento)
+ if a.sistema~=C.SystemId then error("Selecione Ordem Paranormal 1.") end
+ local fingerprint=U.hash(name..a.visibilidade..a.capacidade..a.sistema)
  local id=U.id();local now=os.time()
  local op=U.retry(function() return requests:UpdateAsync(tostring(p.UserId),function(old)
-  if old and ((old.fingerprint==fingerprint and old.nome==name and old.visibilidade==a.visibilidade and old.capacidade==a.capacidade and old.sistema==a.sistema and old.elemento==a.elemento and now-old.data<120) or old.status=="pendente") then return old end
+  if old and ((old.fingerprint==fingerprint and old.nome==name and old.visibilidade==a.visibilidade and old.capacidade==a.capacidade and old.sistema==a.sistema and now-old.data<120) or old.status=="pendente") then return old end
   return {id=id,fingerprint=fingerprint,data=now,status="pendente",nome=name,
-   visibilidade=a.visibilidade,capacidade=a.capacidade,sistema=a.sistema,elemento=a.elemento}
+   visibilidade=a.visibilidade,capacidade=a.capacidade,sistema=a.sistema}
  end) end)
  id=op.id
  local filtered=U.retry(function() return Text:FilterStringAsync(op.nome,p.UserId):GetNonChatStringForBroadcastAsync() end)
  local r=U.retry(function() return rooms:UpdateAsync(id,function(old)
   return old or {id=id,dono=p.UserId,donoNome=p.Name,nome=filtered,visibilidade=op.visibilidade,
-   capacidade=op.capacidade,sistema=op.sistema,elementoCriador=op.elemento,
+   capacidade=op.capacidade,sistema=op.sistema,
    schema=46,criada=op.data,atualizada=now,estado="criando",participantes=1,vinculados={[tostring(p.UserId)]=true}}
  end) end)
  if r.dono~=p.UserId then error("Criação não autorizada.") end
@@ -93,13 +93,31 @@ function R.create(p,a)
    if claimed==id then break end
   end
   if claimed~=id then error("Nao foi possivel reservar codigo unico. Tente novamente.") end
-  r=U.retry(function() return rooms:UpdateAsync(id,function(old) old.codigo=code;return old end) end)
+  r=U.retry(function() return rooms:UpdateAsync(id,function(old) if not old or (old.estado~="criando" and old.estado~="ativa") then error("Sala indisponivel.") end;old.codigo=code;return old end) end)
  end
  V.link(p.UserId,id)
- r=U.retry(function() return rooms:UpdateAsync(id,function(old) old.estado="ativa";return old end) end)
+ r=U.retry(function() return rooms:UpdateAsync(id,function(old) if not old or (old.estado~="criando" and old.estado~="ativa") then error("Sala indisponivel.") end;old.estado="ativa";return old end) end)
  if r.visibilidade=="Pública" then U.retry(function() return public:SetAsync(id,r.criada) end) end
  U.retry(function() return requests:UpdateAsync(tostring(p.UserId),function(old) if old and old.id==id then old.status="concluido" end;return old end) end)
  return r
+end
+function R.delete(p,rid)
+ if not U.validId(rid) then error("Sala invalida.") end
+ local r=U.retry(function() return rooms:UpdateAsync(rid,function(old)
+  if not old or old.dono~=p.UserId then error("Somente o Mestre dono pode excluir esta mesa.") end
+  if old.estado=="excluida" then return old end
+  local nextRoom=U.copy(old)
+  nextRoom.estado="excluida";nextRoom.excluidaEm=os.time();nextRoom.atualizada=os.time()
+  return nextRoom
+ end) end)
+ -- Tombstone e a autoridade. Listas, codigos e convites revalidam R.get.
+ -- Nao apagar fichas/cenas: operacao reversivel por manutencao, sem perda de dados.
+ pcall(function() public:RemoveAsync(rid) end)
+ pcall(function() requests:UpdateAsync(tostring(p.UserId),function(old)
+  if old and old.id==rid then local nextOp=U.copy(old);nextOp.status="excluida";nextOp.data=0;nextOp.fingerprint=nil;return nextOp end
+  return old
+ end) end)
+ return {ok=true,mensagem="Mesa excluida. Os dados salvos foram preservados."}
 end
 function R.code(code)
  if type(code)~="string" then error("Código inválido.") end

@@ -1,4 +1,4 @@
--- Nexora V4.6 | evolução integrada da V4.2
+-- Nexora V4.8 | evolução integrada da V4.2
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local U=require(script.Parent.NexoraUtil)
@@ -39,6 +39,7 @@ invoke.OnServerInvoke=function(p,action,a)
  local ok,r=pcall(function()
   if action=="sistemas" then return {sistemas=S.list()}
   elseif action=="criar" then local room=R.create(p,a);return {sala=card(room,p),mensagem="Sala persistida. Use Entrar para conectar."}
+  elseif action=="excluir" then return R.delete(p,a.id)
   elseif action=="minhas" then return mine(p,a.mais==true)
   elseif action=="publicas" then
    local c=pages[p] or {};pages[p]=c

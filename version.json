@@ -1,9 +1,9 @@
 {
   "product": "Nexora Tabletop",
-  "version": "4.7.0",
+  "version": "4.8.0",
   "channel": "stable",
   "minimum_installer_version": "1.0.0",
-  "release_notes": "V4.7: reserva real com ReserveServerAsync, rota duravel por mesa, ReservedServerAccessCode no teleporte, PrivateServerId validado no destino e reparo das rotas V4.6. Pacote completo com 35 scripts e um unico manifesto.",
+  "release_notes": "V4.8: lobby tela cheia com Salas/Convites/Campanhas; elemento pessoal escolhido dentro da mesa; exclusao pelo dono com confirmacao; ficha do Mestre e reconexao sem retorno automatico ao Lobby.",
   "files": [
     {
       "name": "NEXORA_CONFIG",

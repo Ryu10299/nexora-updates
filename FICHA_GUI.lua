@@ -4,7 +4,7 @@ local NexoraPlayer=game:GetService("Players").LocalPlayer
 local NexoraStart=os.clock()
 while not NexoraRS:GetAttribute("NexoraPlace") and os.clock()-NexoraStart<30 do task.wait(.1) end
 if NexoraRS:GetAttribute("NexoraPlace")~="mesa" then return end
-while not NexoraPlayer:GetAttribute("NexoraSalaPronta") and os.clock()-NexoraStart<90 do task.wait(.1) end
+while not NexoraPlayer:GetAttribute("NexoraSalaPronta") and os.clock()-NexoraStart<180 do task.wait(.1) end
 if not NexoraPlayer:GetAttribute("NexoraSalaPronta") then return end
 -- Nexora V4.2 - pacote completo
 --[[
@@ -2292,7 +2292,7 @@ mostrarLista=function()
  _G.Nexora_FecharAba()
  vendoInimigo=false;listaVisivel=true; alvoFicha=nil;atualizarHistorico();atualizarFoto()
  corpo.Visible=false; listaGui.Visible=true; voltarLista.Visible=false
- tituloPrincipal.Text="FICHAS DOS PLAYERS"
+ tituloPrincipal.Text="FICHAS DA MESA"
  tituloPrincipal.Position=UDim2.fromOffset(0,0)
  tituloPrincipal.Size=UDim2.new(1,-30,0,22)
  for _,b in ipairs(icones) do b.Visible=false end
@@ -2310,12 +2310,13 @@ mostrarLista=function()
   task.spawn(function() local ok,url=pcall(function() return Players:GetUserThumbnailAsync(item.id,Enum.ThumbnailType.HeadShot,Enum.ThumbnailSize.Size100x100) end); if ok and foto.Parent then foto.Image=url end end)
   b.Activated:Connect(function()
    local ok,d=pcall(function() return pedirFicha:InvokeServer(item.id) end)
-   if not ok or not d then mostrarLista(); return end
+   if not ok or not d or d.erro then mostrarAviso(type(d)=="table" and d.erro or "Ficha ainda indisponivel. Tente novamente.");return end
    combateEditando=nil;combateExpandido=nil;alvoFicha=item.id; listaVisivel=false; listaGui.Visible=false; corpo.Visible=true
    voltarLista.Visible=true; tituloPrincipal.Text=item.nome
    tituloPrincipal.Position=UDim2.fromOffset(72,0); tituloPrincipal.Size=UDim2.new(1,-104,0,22)
    for _,icone in ipairs(icones) do icone.Visible=true end
    aplicar(d);abrirAbaInicial()
+   if item.id==player.UserId then _G.Ordem_PedirElemento(function() end) end
   end)
  end
 end

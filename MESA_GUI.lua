@@ -1,4 +1,4 @@
--- Nexora V4.6 | visual azul-escuro/preto da base preservado
+-- Nexora V4.8 | visual azul-escuro/preto da base preservado
 local RS=game:GetService("ReplicatedStorage")
 local Players=game:GetService("Players")
 local p=Players.LocalPlayer
@@ -16,7 +16,24 @@ b.Activated:Connect(function()
  b.Text="…";local ok,r=pcall(function() return ctl:InvokeServer("lobby") end)
  if not ok or (type(r)=="table" and r.erro) then status.Text=ok and r.erro or "Falha de conexão. Tente novamente.";b.Text="Lobby" end
 end)
-rem.Aviso.OnClientEvent:Connect(function(d) status.Text=d.erro or d.mensagem or "";b.Text="Lobby" end)
+local recovery=Instance.new("Frame");recovery.Name="ErroEntradaMesa";recovery.AnchorPoint=Vector2.new(.5,.5)
+recovery.Position=UDim2.fromScale(.5,.5);recovery.Size=UDim2.new(.9,0,.45,0);recovery.BackgroundColor3=Color3.fromRGB(13,19,34)
+recovery.BorderSizePixel=0;recovery.Visible=false;recovery.Parent=g
+local rc=Instance.new("UICorner");rc.CornerRadius=UDim.new(0,12);rc.Parent=recovery
+local texto=Instance.new("TextLabel");texto.Position=UDim2.fromOffset(16,16);texto.Size=UDim2.new(1,-32,1,-88)
+texto.BackgroundTransparency=1;texto.TextWrapped=true;texto.TextSize=15;texto.Font=Enum.Font.GothamMedium
+texto.TextColor3=Color3.fromRGB(232,240,255);texto.Parent=recovery
+local voltar=Instance.new("TextButton");voltar.Position=UDim2.new(0,16,1,-60);voltar.Size=UDim2.new(1,-32,0,44)
+voltar.Text="Voltar ao Lobby";voltar.TextSize=15;voltar.Font=Enum.Font.GothamBold;voltar.BackgroundColor3=Color3.fromRGB(0,86,116)
+voltar.TextColor3=Color3.fromRGB(232,240,255);voltar.Parent=recovery
+voltar.Activated:Connect(function()
+ local ok,res=pcall(function() return ctl:InvokeServer("lobby") end)
+ if not ok or (type(res)=="table" and res.erro) then texto.Text=ok and res.erro or "Falha de conexao. Tente novamente." end
+end)
+rem.Aviso.OnClientEvent:Connect(function(d)
+ status.Text=d.erro or d.mensagem or "";b.Text="Lobby"
+ if d.erro then texto.Text=d.erro;recovery.Visible=true end
+end)
 -- Importação é explícita e disponível somente ao dono; nunca automática/global.
 local function migrationButton()
  if p:GetAttribute("NexoraPapel")~="Mestre" then return end

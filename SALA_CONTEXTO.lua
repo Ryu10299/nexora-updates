@@ -1,4 +1,4 @@
--- Nexora V4.6 | evolução integrada da V4.2
+-- Nexora V4.8 | evolução integrada da V4.2
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local U=require(script.Parent.NexoraUtil)
@@ -43,6 +43,7 @@ function X.authorize(p)
 end
 function X.accept(p)
  X.allowed[p]=true
+ p:SetAttribute("NexoraSalaPronta",false)
  p:SetAttribute("NexoraSalaId",X.room.id);p:SetAttribute("NexoraSistema",X.room.sistema)
  p:SetAttribute("NexoraPapel",p.UserId==X.room.dono and "Mestre" or "Player")
  p:SetAttribute("NexoraSalaPronta",true)

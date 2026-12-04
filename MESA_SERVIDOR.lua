@@ -1,4 +1,4 @@
--- Nexora V4.7 | evolução integrada da V4.2
+-- Nexora V4.8 | evolução integrada da V4.2
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local Run=game:GetService("RunService")
@@ -34,6 +34,16 @@ local function added(p)
   if not X.room then
    initializing=true
    local acquired,root=pcall(E.acquire,rid,job)
+   -- Reconexao rapida: aguarde o lease da instancia anterior em vez de
+   -- ficar teleportando o dono de volta ao Lobby. Nao roubar writer ativo.
+   if not acquired then
+    notice:FireClient(p,{mensagem="Aguardando a sessao anterior encerrar…"})
+    local deadline=os.clock()+math.min(C.LeaseSeconds+5,C.SeatSeconds-10)
+    while not acquired and os.clock()<deadline and p.Parent do
+     task.wait(2)
+     acquired,root=pcall(E.acquire,rid,job)
+    end
+   end
    initializing=false
    if not acquired then error(root) end
    U.ensure(RS,"OrdemRemotes","Folder"):SetAttribute("CenaCarregando",true)
@@ -43,23 +53,12 @@ local function added(p)
   -- Participação só depois de presença confirmada; não durante envio do convite.
   T.validate(p.UserId,R.get(rid),ticket)
   R.confirm(p.UserId,r)
-  -- Ficha do criador preserva esquema real: escolha inicial fica na ficha pessoal.
-  if p.UserId==r.dono then
-   local f=X.read("fichas","ficha_"..p.UserId)
-   if not f then X.write("fichas","ficha_"..p.UserId,{elemento=r.elementoCriador}) end
-  end
   X.accept(p)
  end)
  if not ok then
   if rid then pcall(E.release,rid,p.UserId,token,job) end
   warn("[Nexora Mesa] "..tostring(err))
-  notice:FireClient(p,{erro=tostring(err).." Retornando ao lobby…"})
-  task.delay(1,function()
-   if p.Parent then
-    local backOk=pcall(T.back,p)
-    if not backOk then p:Kick(tostring(err).." Retorne ao lobby.") end
-   end
-  end)
+  notice:FireClient(p,{erro=tostring(err).." Use Voltar ao Lobby para tentar novamente."})
  end
 end
 local rate={}

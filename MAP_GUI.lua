@@ -4,7 +4,7 @@ local NexoraPlayer=game:GetService("Players").LocalPlayer
 local NexoraStart=os.clock()
 while not NexoraRS:GetAttribute("NexoraPlace") and os.clock()-NexoraStart<30 do task.wait(.1) end
 if NexoraRS:GetAttribute("NexoraPlace")~="mesa" then return end
-while not NexoraPlayer:GetAttribute("NexoraSalaPronta") and os.clock()-NexoraStart<90 do task.wait(.1) end
+while not NexoraPlayer:GetAttribute("NexoraSalaPronta") and os.clock()-NexoraStart<180 do task.wait(.1) end
 if not NexoraPlayer:GetAttribute("NexoraSalaPronta") then return end
 -- Nexora V4.2 | LocalScript MapGui em StarterPlayerScripts
 local Players=game:GetService("Players")
