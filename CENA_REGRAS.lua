@@ -5,11 +5,11 @@ local Base=require(script.Parent:WaitForChild("MapaBase"))
 local R={}
 local COMMON={"Archivable"}
 local GROUPS={
- {"PartOperation",{"UsePartColor","SmoothingAngle"}},
+ {"PartOperation",{"UsePartColor","SmoothingAngle","CollisionFidelity"}},
  {"Model",{"PrimaryPart"}},
  {"BasePart",{"CFrame","PivotOffset","Size","Color","Material","MaterialVariant","Transparency","Reflectance","Anchored","CanCollide","CanTouch","CanQuery","CastShadow","CollisionGroup"}},
  {"Part",{"Shape","TopSurface","BottomSurface","LeftSurface","RightSurface","FrontSurface","BackSurface"}},
- {"MeshPart",{"MeshId","TextureID","RenderFidelity"}},
+ {"MeshPart",{"MeshId","TextureID","RenderFidelity","CollisionFidelity"}},
  {"SpecialMesh",{"MeshType","MeshId","TextureId","Scale","Offset","VertexColor"}},
  {"SurfaceAppearance",{"ColorMap","MetalnessMap","NormalMap","RoughnessMap","AlphaMode"}},
  {"Decal",{"Texture","Color3","Transparency","Face"}},
@@ -124,7 +124,13 @@ function R.build(nodes)
    if type(node)~="table" or type(node.class)~="string" or type(node.name)~="string" then error("Objeto de cena invalido") end
    local o
    if node.class=="MeshPart" or (node.mesh and node.mesh.sourceUnion) then
-    o=Mesh.build(node.mesh,(node.props or {}).MeshId)
+    local ref=node.mesh
+     local saved=(node.props or {}).CollisionFidelity
+     if saved and ref and not ref.collision then
+      local copy={};for k,v in pairs(ref) do copy[k]=v end
+      copy.collision=type(saved)=="table" and saved.v or saved;ref=copy
+     end
+     o=Mesh.build(ref,(node.props or {}).MeshId)
    elseif node.class=="SurfaceAppearance" then
     local maps={}
     for _,name in ipairs({"ColorMap","MetalnessMap","NormalMap","RoughnessMap"}) do
@@ -145,7 +151,7 @@ function R.build(nodes)
    local o=objects[i]
    for name,value in pairs(node.props or {}) do
     local mapProperty=node.class=="SurfaceAppearance" and (name=="ColorMap" or name=="MetalnessMap" or name=="NormalMap" or name=="RoughnessMap")
-    if not mapProperty and not (node.class=="MeshPart" and (name=="MeshId" or name=="DoubleSided" or name=="RenderFidelity")) then
+    if not mapProperty and not (node.class=="MeshPart" and (name=="MeshId" or name=="DoubleSided" or name=="RenderFidelity" or name=="CollisionFidelity")) then
      local decoded=decode(value,objects)
      local set,why=pcall(function() o[name]=decoded end)
      if not set then

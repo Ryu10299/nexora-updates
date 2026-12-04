@@ -190,7 +190,9 @@ local function pastaPistas() return pastaEm(workspace,"Pistas") end
 local function limparModelo(m)
  for _, v in ipairs(m:GetDescendants()) do
   if v:IsA("LuaSourceContainer") or v:IsA("Light") then v:Destroy()
-  elseif v:IsA("BasePart") then v.Anchored=true;v.CanCollide=false;v.CanTouch=false;v.CanQuery=false end
+  elseif v:IsA("BasePart") then
+   if v:GetAttribute("NexoraColisaoParte")==nil then v:SetAttribute("NexoraColisaoParte",v.CanCollide) end
+   v.Anchored=true;v.CanCollide=false;v.CanTouch=false;v.CanQuery=false end
  end
 end
 local function limparPista(m)
@@ -646,26 +648,49 @@ end
 -- Colisoes opt-in: somente os modelos ativados bloqueiam o arrasto.
 local colisoes=pastaEm(workspace,"NexoraColisoes")
 local cacheColisao={}
+local preparandoColisao={}
+local meshColisao=require(script.Parent:WaitForChild("MeshRegras"))
 sincronizarColisao=function(m)
  local v=cacheColisao[m]
  if m:GetAttribute("Colisao")~=true or m:GetAttribute("Tipo")~="obj" then
+  preparandoColisao[m]=nil
   if v then v.clone:Destroy();cacheColisao[m]=nil end
   return
  end
  if not v then
+  if preparandoColisao[m] then return end
   local lib=m:GetAttribute("Pista")==true and pastaPistas() or pastaObjetos()
   local source=lib:FindFirstChild(tostring(m:GetAttribute("TokenName") or ""))
   if not source then return end
+  local marker={};preparandoColisao[m]=marker
   local clone=source:Clone()
   if clone:IsA("BasePart") then local wrap=Instance.new("Model");clone.Parent=wrap;wrap.PrimaryPart=clone;clone=wrap end
-  for _,o in ipairs(clone:GetDescendants()) do
-   if o:IsA("BasePart") then
-    o.Anchored=true;o.Transparency=1;o.CanCollide=true;o.CanTouch=false;o.CanQuery=true
-   elseif o:IsA("LuaSourceContainer") or o:IsA("Decal") or o:IsA("Texture") or o:IsA("LayerCollector") or o:IsA("ParticleEmitter") or o:IsA("Trail") or o:IsA("Beam") or o:IsA("Light") or o:IsA("Sound") or o:IsA("ClickDetector") or o:IsA("ProximityPrompt") then o:Destroy() end
-  end
+  -- Medir antes de remover auxiliares: conserva a escala/pivot do visual.
   local ok,cf,size=pcall(function() return clone:GetBoundingBox() end)
-  if not ok or size.X<=0 then clone:Destroy();return end
+  if not ok or size.X<=0 then clone:Destroy();preparandoColisao[m]=nil;return end
   v={clone=clone,size=size,scale=clone:GetScale(),offset=cf:ToObjectSpace(clone:GetPivot()),rot=cf.Rotation}
+  local ready,err=pcall(function()
+   for _,o in ipairs(clone:GetDescendants()) do
+    if o:IsA("BasePart") then
+     local solid=o:GetAttribute("NexoraColisaoParte")
+     -- Catalogos antigos foram limpos sem guardar CanCollide: nunca tornar
+     -- um auxiliar transparente em uma caixa bloqueando o predio inteiro.
+     if solid==nil then solid=o.Transparency<1 end
+     if solid then o=meshColisao.collisionPart(o) end
+     o.Anchored=true;o.Transparency=1;o.CanCollide=solid;o.CanTouch=false;o.CanQuery=solid
+    elseif o:IsA("LuaSourceContainer") or o:IsA("Decal") or o:IsA("Texture") or o:IsA("LayerCollector") or o:IsA("ParticleEmitter") or o:IsA("Trail") or o:IsA("Beam") or o:IsA("Light") or o:IsA("Sound") or o:IsA("ClickDetector") or o:IsA("ProximityPrompt") then o:Destroy() end
+   end
+  end)
+  if preparandoColisao[m]~=marker or not m.Parent or m:GetAttribute("Colisao")~=true then clone:Destroy();return end
+  preparandoColisao[m]=nil
+  if not ready then
+   clone:Destroy();m:SetAttribute("Colisao",false)
+   warn("[Nexora] Colisao nao ativada; nenhuma caixa substituta foi criada. "..tostring(err))
+   local owner=Players:GetPlayerByUserId(tonumber(m:GetAttribute("Dono")) or 0)
+   if owner then pecaAviso:FireClient(owner,{erro="Nao foi possivel preparar a colisao detalhada deste modelo. Confira as permissoes da malha no Roblox."}) end
+   return
+  end
+  clone.PrimaryPart=nil;clone.WorldPivot=cf*v.offset
   clone.Name="Colisao_"..m.Name;clone.Parent=colisoes;cacheColisao[m]=v
  end
  local base=m:FindFirstChild("Base");if not base then return end
@@ -676,8 +701,15 @@ sincronizarColisao=function(m)
  v.clone:PivotTo(box*CFrame.new(v.offset.Position*factor)*v.offset.Rotation)
 end
 pecasFolder.ChildRemoved:Connect(function(m)
+ preparandoColisao[m]=nil
  local v=cacheColisao[m];if v then v.clone:Destroy();cacheColisao[m]=nil end
 end)
+-- Sonda invisivel reutilizada. GetPartsInPart testa a geometria ocupada,
+-- ao contrario de GetPartBoundsInBox, que fecha portas/buracos de meshes.
+local sondaColisao=Instance.new("Part")
+sondaColisao.Name="NexoraSondaColisao";sondaColisao.Anchored=true
+sondaColisao.Transparency=1;sondaColisao.CanCollide=false;sondaColisao.CanTouch=false;sondaColisao.CanQuery=false
+sondaColisao.CastShadow=false;sondaColisao.Parent=workspace
 local grid={}
 function grid:params(m)
  local list={}
@@ -695,7 +727,8 @@ end
 function grid:livre(m,p,w,h,d)
  local _,op,n=self:params(m);if n==0 then return true end
  local cf,size=self:volume(m,p,w,h,d)
- return #workspace:GetPartBoundsInBox(cf,size,op)==0
+ sondaColisao.CFrame=cf;sondaColisao.Size=size
+ return #workspace:GetPartsInPart(sondaColisao,op)==0
 end
 function grid:superficie(x,z,y,up)
  local rp=RaycastParams.new();rp.FilterType=Enum.RaycastFilterType.Exclude
@@ -1222,7 +1255,8 @@ end
 local carregandoCena=false
 local cenasProntas=false
 local function limparPecas()
- for m,v in pairs(cacheColisao) do v.clone:Destroy();cacheColisao[m]=nil end
+ for m in pairs(preparandoColisao) do preparandoColisao[m]=nil end
+  for m,v in pairs(cacheColisao) do v.clone:Destroy();cacheColisao[m]=nil end
  for _,m in ipairs(pecasFolder:GetChildren()) do if m:IsA("Model") then m:Destroy() end end
 end
 local function carregarCena(itens,restaurar)

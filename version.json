@@ -1,9 +1,9 @@
 {
   "product": "Nexora Tabletop",
-  "version": "4.8.2",
+  "version": "4.8.3",
   "channel": "stable",
   "minimum_installer_version": "1.0.0",
-  "release_notes": "V4.8.2: correcao pontual do formulario Criar mesa: camadas visuais dos campos/botoes e fechamento pelo fundo sem conflito de input. Demais scripts preservados da 4.8.1.",
+  "release_notes": "V4.8.3: correcao pontual de colisao dos modelos por peca/geometria; portas e interiores nao bloqueados por bounding box. Fidelidade das malhas preservada no salvamento. Interface e demais recursos mantidos da 4.8.2.",
   "files": [
     {
       "name": "NEXORA_CONFIG",

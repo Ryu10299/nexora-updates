@@ -65,7 +65,7 @@ function M.convertUnion(o)
  -- Uma unica celula Voronoi conserva todo o volume, sem cortar em pedacos.
  -- Exige Solid Modeling On Meshes. Nunca usar Sweep: ele fecharia os buracos.
  local ok,result=pcall(function()
-  return game:GetService("GeometryService"):FragmentAsync(o,{o.Position},{SplitApart=false,CollisionFidelity=Enum.CollisionFidelity.Box,RenderFidelity=Enum.RenderFidelity.Automatic})
+  return game:GetService("GeometryService"):FragmentAsync(o,{o.Position},{SplitApart=false,CollisionFidelity=Enum.CollisionFidelity.PreciseConvexDecomposition,RenderFidelity=Enum.RenderFidelity.Automatic})
  end)
  if not ok then error("Conversao de '"..o.Name.."' bloqueada. Habilite Solid Modeling On Meshes no Studio. "..tostring(result)) end
  if type(result)~="table" or #result~=1 or not result[1].Instance or not result[1].Instance:IsA("MeshPart") then
@@ -76,28 +76,36 @@ function M.convertUnion(o)
  mesh.Name=o.Name;mesh.CFrame=o.CFrame;mesh.Size=o.Size;mesh.Anchored=true;mesh.CanCollide=false;mesh.CanTouch=false
  return mesh
 end
+local function fidelity(o)
+ local value="PreciseConvexDecomposition"
+ pcall(function() value=o.CollisionFidelity.Name end)
+ return value
+end
+local function collisionEnum(name)
+ return Enum.CollisionFidelity[name or "PreciseConvexDecomposition"] or Enum.CollisionFidelity.PreciseConvexDecomposition
+end
 function M.capture(o)
  if o:IsA("PartOperation") then
   local source=sourceRef(o)
-  if source then return {source=source,sourceUnion=true,class=o.ClassName} end
+  if source then return {source=source,sourceUnion=true,class=o.ClassName,collision=fidelity(o)} end
   local mesh=M.convertUnion(o)
-  local ok,data=pcall(function() return {inline=editableData(mesh),converted=true} end)
+  local ok,data=pcall(function() return {inline=editableData(mesh),converted=true,collision=fidelity(mesh)} end)
   mesh:Destroy()
   if not ok then error(data) end
   return data
  end
- if o:GetAttribute("NexoraMeshInline")==true then return {inline=editableData(o),converted=true} end
+ if o:GetAttribute("NexoraMeshInline")==true then return {inline=editableData(o),converted=true,collision=fidelity(o)} end
  local uri=o.MeshId
  if not published(uri) then local ok,c=pcall(function() return o.MeshContent end);if ok and c then uri=c.Uri end end
  if published(uri) then
-  local ref={uri=uri,source=sourceRef(o)}
+  local ref={uri=uri,source=sourceRef(o),collision=fidelity(o)}
   pcall(function() ref.render=o.RenderFidelity.Name end)
   pcall(function() ref.doubleSided=o.DoubleSided end)
   return ref
  end
  local ref=sourceRef(o)
- if ref then return {source=ref} end
- return {inline=editableData(o)}
+ if ref then return {source=ref,collision=fidelity(o)} end
+ return {inline=editableData(o),collision=fidelity(o)}
 end
 local function loadReference(ref,expected)
  local pack=assetCache[ref.asset];local ok=pack~=nil
@@ -124,7 +132,7 @@ local function loadReference(ref,expected)
  for _,c in ipairs(clone:GetChildren()) do c:Destroy() end -- os filhos sao reconstruidos pelos nodes
  return clone
 end
-local function buildInline(d)
+local function buildInline(d,collision)
  if type(d)~="table" or type(d.vertices)~="table" or type(d.faces)~="table" or #d.vertices>12000 or #d.faces>16000 then error("Dados da malha invalidos") end
  local edit=Asset:CreateEditableMesh();if not edit then error("Memoria de EditableMesh indisponivel") end
  local part
@@ -143,7 +151,7 @@ local function buildInline(d)
   -- Conteudo replicavel para os clientes; nao guardar o URI efemero no DataStore.
   local result,content=Asset:CreateDataModelContentAsync(Content.fromObject(edit))
   if result~=Enum.CreateContentResult.Success then error("Falha ao replicar malha: "..tostring(result)) end
-  part=Asset:CreateMeshPartAsync(content,{CollisionFidelity=Enum.CollisionFidelity.Box,RenderFidelity=Enum.RenderFidelity.Automatic})
+  part=Asset:CreateMeshPartAsync(content,{CollisionFidelity=collisionEnum(collision),RenderFidelity=Enum.RenderFidelity.Automatic})
  end)
  edit:Destroy()
  if not ok then if part then part:Destroy() end;error("Reconstrucao da malha bloqueada; habilite Mesh/Image APIs. "..tostring(err)) end
@@ -152,18 +160,59 @@ end
 function M.build(ref,legacyUri)
  ref=ref or {uri=legacyUri}
  if ref.sourceUnion then return loadReference(ref.source,ref.class) end
- if ref.inline then local part=buildInline(ref.inline);part:SetAttribute("NexoraMeshInline",true);return part end
+ if ref.inline then local part=buildInline(ref.inline,ref.collision);part:SetAttribute("NexoraMeshInline",true);return part end
  -- A referencia ao modelo conserva propriedades de malha que nao sao gravaveis em runtime.
  if ref.source then
   local ok,part=pcall(loadReference,ref.source,"MeshPart")
-  if ok then return part end
+  if ok then
+   if ref.collision and part.CollisionFidelity~=collisionEnum(ref.collision) then
+    local generated;local texture=part.TextureContent;local render=part.RenderFidelity
+    local ready,why=pcall(function()
+     generated=Asset:CreateMeshPartAsync(part.MeshContent,{CollisionFidelity=collisionEnum(ref.collision),RenderFidelity=render})
+     part:ApplyMesh(generated);part.TextureContent=texture;part.RenderFidelity=render
+    end)
+    if generated then generated:Destroy() end
+    if not ready then part:Destroy();error("Fidelidade de colisao da cena indisponivel: "..tostring(why)) end
+   end
+   return part
+  end
   if not published(ref.uri) then error(part) end
  end
  if not published(ref.uri) then error("MeshPart sem referencia persistente de malha") end
- local part=Asset:CreateMeshPartAsync(Content.fromUri(ref.uri),{CollisionFidelity=Enum.CollisionFidelity.Box,RenderFidelity=ref.render and Enum.RenderFidelity[ref.render] or Enum.RenderFidelity.Automatic})
+ local part=Asset:CreateMeshPartAsync(Content.fromUri(ref.uri),{CollisionFidelity=collisionEnum(ref.collision),RenderFidelity=ref.render and Enum.RenderFidelity[ref.render] or Enum.RenderFidelity.Automatic})
  if ref.doubleSided==true and not part.DoubleSided then
   part:Destroy();error("Malha DoubleSided exige referencia de modelo importado para preservar as duas faces")
  end
  return part
+end
+-- Somente nas copias de colisao: o visual/catalogo nunca e alterado.
+function M.collisionPart(o)
+ local precise=Enum.CollisionFidelity.PreciseConvexDecomposition
+ if o:IsA("MeshPart") then
+  if o.CollisionFidelity~=precise then
+   local generated
+   local ok,err=pcall(function()
+    generated=Asset:CreateMeshPartAsync(o.MeshContent,{CollisionFidelity=precise,RenderFidelity=o.RenderFidelity})
+    o:ApplyMesh(generated)
+   end)
+   if generated then generated:Destroy() end
+   if not ok then error("Colisao precisa indisponivel para '"..o.Name.."': "..tostring(err)) end
+  end
+ elseif o:IsA("PartOperation") and o.CollisionFidelity~=precise then
+  local set=pcall(function() o.CollisionFidelity=precise end)
+  if not set or o.CollisionFidelity~=precise then
+   local part=M.convertUnion(o)
+   for _,child in ipairs(o:GetChildren()) do child.Parent=part end
+   part.Parent=o.Parent;o:Destroy();return part
+  end
+ elseif o:IsA("Part") then
+  local mesh=o:FindFirstChildOfClass("SpecialMesh")
+  if mesh and mesh.MeshType==Enum.MeshType.FileMesh then
+   local part=Asset:CreateMeshPartAsync(Content.fromUri(mesh.MeshId),{CollisionFidelity=precise})
+   part.Name=o.Name;part.Size=part.MeshSize*mesh.Scale;part.CFrame=o.CFrame*CFrame.new(mesh.Offset)
+   part.Parent=o.Parent;o:Destroy();return part
+  end
+ end
+ return o
 end
 return M
