@@ -1,9 +1,9 @@
 {
   "product": "Nexora Tabletop",
-  "version": "4.8.1",
+  "version": "4.8.2",
   "channel": "stable",
   "minimum_installer_version": "1.0.0",
-  "release_notes": "V4.8.1: corrige LayoutOrder aplicado indevidamente a UI constraints, desbloqueia inicializacao do Lobby, fundo de tela inteira, conteudo sem limite de 760px e timeout de resposta.",
+  "release_notes": "V4.8.2: correcao pontual do formulario Criar mesa: camadas visuais dos campos/botoes e fechamento pelo fundo sem conflito de input. Demais scripts preservados da 4.8.1.",
   "files": [
     {
       "name": "NEXORA_CONFIG",

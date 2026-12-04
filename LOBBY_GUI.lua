@@ -1,4 +1,4 @@
--- Nexora V4.8.1 | lobby enxuto, tela cheia, 3 abas
+-- Nexora V4.8.2 | lobby enxuto, tela cheia, 3 abas
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local Http=game:GetService("HttpService")
@@ -21,6 +21,10 @@ local content
 local function create(class,props,parent)
  local o=Instance.new(class)
  if parent and parent==content and o:IsA("GuiObject") then props.LayoutOrder=#parent:GetChildren()+1 end
+ -- Campos e botoes de modais ficam na camada do painel, nunca sob a sombra.
+ if o:IsA("GuiObject") and parent and parent:IsA("GuiObject") and props.ZIndex==nil then
+  props.ZIndex=parent.ZIndex
+ end
  for k,v in pairs(props) do o[k]=v end;o.Parent=parent;return o
 end
 local function style(o,borda)
@@ -52,7 +56,7 @@ local backdrop=create("ScreenGui",{Name="NexoraLobbyBackground",ResetOnSpawn=fal
  ScreenInsets=Enum.ScreenInsets.None,ClipToDeviceSafeArea=false},pg)
 create("Frame",{Name="FundoTelaInteira",Size=UDim2.fromScale(1,1),Position=UDim2.fromScale(0,0),
  BackgroundColor3=COR.fundo,BorderSizePixel=0},backdrop)
-local gui=create("ScreenGui",{Name="NexoraLobbyGui",ResetOnSpawn=false,DisplayOrder=1000,IgnoreGuiInset=false,
+local gui=create("ScreenGui",{Name="NexoraLobbyGui",ResetOnSpawn=false,DisplayOrder=1000,IgnoreGuiInset=false,ZIndexBehavior=Enum.ZIndexBehavior.Sibling,
  ScreenInsets=Enum.ScreenInsets.CoreUISafeInsets},pg)
 local root=create("Frame",{Size=UDim2.fromScale(1,1),BackgroundColor3=COR.fundo,BorderSizePixel=0},gui)
 local header=create("Frame",{Size=UDim2.new(1,0,0,58),BackgroundColor3=COR.painel,BorderSizePixel=0},root)
@@ -74,8 +78,9 @@ content=create("ScrollingFrame",{AnchorPoint=Vector2.new(0.5,0),Position=UDim2.n
  ScrollingDirection=Enum.ScrollingDirection.Y},root)
 create("UIListLayout",{Padding=UDim.new(0,10),SortOrder=Enum.SortOrder.LayoutOrder},content)
 create("UIPadding",{PaddingTop=UDim.new(0,8),PaddingBottom=UDim.new(0,24),PaddingLeft=UDim.new(0,4),PaddingRight=UDim.new(0,4)},content)
-local modal=create("Frame",{Size=UDim2.fromScale(1,1),BackgroundColor3=Color3.new(0,0,0),BackgroundTransparency=.55,Visible=false,ZIndex=60,Active=true},root)
-local sheet=create("ScrollingFrame",{AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Size=UDim2.new(.92,0,0,300),BackgroundColor3=COR.painel,ZIndex=61,AutomaticCanvasSize=Enum.AutomaticSize.Y,CanvasSize=UDim2.new(),ScrollBarThickness=4,ScrollingDirection=Enum.ScrollingDirection.Y,BorderSizePixel=0},modal)
+local modal=create("Frame",{Size=UDim2.fromScale(1,1),BackgroundColor3=Color3.new(0,0,0),BackgroundTransparency=.55,Name="ModalLobby",Visible=false,ZIndex=60,Active=false},root)
+local modalBackdrop=create("TextButton",{Name="FecharModalFundo",Size=UDim2.fromScale(1,1),BackgroundTransparency=1,Text="",AutoButtonColor=false,ZIndex=60},modal)
+local sheet=create("ScrollingFrame",{Name="PainelModalLobby",Active=true,AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Size=UDim2.new(.92,0,0,300),BackgroundColor3=COR.painel,ZIndex=61,AutomaticCanvasSize=Enum.AutomaticSize.Y,CanvasSize=UDim2.new(),ScrollBarThickness=4,ScrollingDirection=Enum.ScrollingDirection.Y,BorderSizePixel=0},modal)
 create("UISizeConstraint",{MaxSize=Vector2.new(460,520)},sheet)
 style(sheet,COR.ciano)
 local sheetList=create("UIListLayout",{Padding=UDim.new(0,9),SortOrder=Enum.SortOrder.LayoutOrder},sheet)
@@ -312,16 +317,9 @@ for i,t in ipairs({{"salas","Salas"},{"convites","Convites"},{"campanhas","Campa
  b.LayoutOrder=i;botoes[t[1]]=b
 end
 pintarAbas()
-modal.InputBegan:Connect(function(input)
- if input.UserInputType==Enum.UserInputType.MouseButton1 or input.UserInputType==Enum.UserInputType.Touch then
-  local pos=input.Position
-  local ok,inside=pcall(function()
-   local a=sheet.AbsolutePosition;local z=sheet.AbsoluteSize
-   return pos.X>=a.X and pos.X<=a.X+z.X and pos.Y>=a.Y and pos.Y<=a.Y+z.Y
-  end)
-  if ok and not inside then closeModal() end
- end
-end)
+-- Fechar pelo fundo: nao usar coordenadas de toque nem InputBegan no pai.
+-- Assim o clique que abre o formulario nao o fecha e os campos recebem input.
+modalBackdrop.Activated:Connect(closeModal)
 local rem=RS:WaitForChild("NexoraLobbyRemotes",30)
 if not rem then status("Lobby não configurado",true);return end
 remote=rem:WaitForChild("Control",10);notice=rem:WaitForChild("Aviso",10)
