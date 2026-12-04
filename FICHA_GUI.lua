@@ -1,3 +1,11 @@
+-- Nao inicializa ficha/controles no lobby, mesmo em instalacao incorreta.
+local NexoraRS=game:GetService("ReplicatedStorage")
+local NexoraPlayer=game:GetService("Players").LocalPlayer
+local NexoraStart=os.clock()
+while not NexoraRS:GetAttribute("NexoraPlace") and os.clock()-NexoraStart<30 do task.wait(.1) end
+if NexoraRS:GetAttribute("NexoraPlace")~="mesa" then return end
+while not NexoraPlayer:GetAttribute("NexoraSalaPronta") and os.clock()-NexoraStart<90 do task.wait(.1) end
+if not NexoraPlayer:GetAttribute("NexoraSalaPronta") then return end
 -- Nexora V4.2 - pacote completo
 --[[
 TIPO: LocalScript
@@ -970,14 +978,14 @@ for i, nome in ipairs(ELEMENTOS) do
 end
 
 _G.Ordem_PedirElemento = function(cb)
- if souMestre then if cb then cb() end; return end
-	if not carregou then
+ if alvoFicha~=player.UserId or ficha._erroLeitura or player:GetAttribute("NexoraSistema")~="ordem_paranormal_1" or not player:GetAttribute("NexoraSalaPronta") then return end
+ if not carregou then
 		task.spawn(function()
 			for _ = 1, 16 do
 				if carregou then break end
 				task.wait(0.25)
 			end
-			_G.Ordem_PedirElemento(cb)
+			if carregou then _G.Ordem_PedirElemento(cb) else mostrarAviso("Ficha ainda nao carregou. Tente abrir Fic novamente.") end
 		end)
 		return
 	end
@@ -1038,6 +1046,7 @@ if fichaAtualizada then
    return
   end
 		aplicar(d)
+  if id==player.UserId and carregou and not ficha._erroLeitura and (not ficha.elemento or ficha.elemento=="") then _G.Ordem_PedirElemento(function() end) end
 		log("ficha atualizada pelo servidor")
 	end)
 end
@@ -2291,6 +2300,7 @@ mostrarLista=function()
  local r=remotes:WaitForChild("ListarFichas",10)
  local ok,lista=pcall(function() return r:InvokeServer() end)
  if not ok or type(lista)~="table" then log("nao foi possivel listar fichas: "..tostring(lista));criar("TextLabel",{Size=UDim2.new(1,0,0,50),Text="Servidor de fichas indisponivel. Confira o Output.",TextWrapped=true,TextColor3=COR.ruim,BackgroundTransparency=1},listaGui);return end
+ table.insert(lista,1,{id=player.UserId,nome="Minha ficha",usuario=player.Name})
  listaGui.CanvasSize=UDim2.fromOffset(0,math.max(40,#lista*56))
  if #lista==0 then criar("TextLabel",{Size=UDim2.new(1,0,0,40),Text="Nenhum Player no jogo",TextSize=12,TextColor3=COR.fraco,BackgroundTransparency=1},listaGui) end
  for i,item in ipairs(lista) do
@@ -2329,12 +2339,14 @@ end
 Players.PlayerAdded:Connect(function() if souMestre and aberto and listaVisivel then task.delay(1,mostrarLista) end end)
 Players.PlayerRemoving:Connect(function(p) if souMestre and aberto and (listaVisivel or alvoFicha==p.UserId) then task.delay(0.2,mostrarLista) end end)
 
+alvoFicha=player.UserId
 task.spawn(function()
 	while not player:GetAttribute("NexoraPapel") do task.wait(0.1) end
- if player:GetAttribute("NexoraPapel")=="Mestre" then return end
- local ok, d = pcall(function() return pedirFicha:InvokeServer() end)
+
+ local ok, d = pcall(function() return pedirFicha:InvokeServer(player.UserId) end)
 	if ok and type(d) == "table" then
 		aplicar(d)
+  _G.Ordem_PedirElemento(function() end)
 		log("ficha carregada: " .. tostring(d.nome))
 	else
 		log("PedirFicha falhou: " .. tostring(d))

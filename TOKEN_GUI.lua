@@ -1,3 +1,11 @@
+-- Nao inicializa ficha/controles no lobby, mesmo em instalacao incorreta.
+local NexoraRS=game:GetService("ReplicatedStorage")
+local NexoraPlayer=game:GetService("Players").LocalPlayer
+local NexoraStart=os.clock()
+while not NexoraRS:GetAttribute("NexoraPlace") and os.clock()-NexoraStart<30 do task.wait(.1) end
+if NexoraRS:GetAttribute("NexoraPlace")~="mesa" then return end
+while not NexoraPlayer:GetAttribute("NexoraSalaPronta") and os.clock()-NexoraStart<90 do task.wait(.1) end
+if not NexoraPlayer:GetAttribute("NexoraSalaPronta") then return end
 -- Nexora V4.2 - pacote completo
 --[[
 TIPO: LocalScript
@@ -1412,11 +1420,11 @@ end)
 -- Controles de toque: nunca aparecem num PC apenas por sua janela ser pequena.
 local oldTouch=playerGui:FindFirstChild("NexoraTokenTouchGui");if oldTouch then oldTouch:Destroy() end
 local touchGui=criar("ScreenGui",{Name="NexoraTokenTouchGui",ResetOnSpawn=false,IgnoreGuiInset=true,DisplayOrder=500,ZIndexBehavior=Enum.ZIndexBehavior.Sibling},playerGui)
-local touchBar=criar("Frame",{Name="ControlesTokenMobile",AnchorPoint=Vector2.new(.5,0),Position=UDim2.new(.5,0,0,12),Size=UDim2.fromOffset(210,44),BackgroundColor3=COR.painel,BorderSizePixel=0,Visible=false,ZIndex=80},touchGui)
+local touchBar=criar("Frame",{Name="ControlesTokenMobile",AnchorPoint=Vector2.new(.5,0),Position=UDim2.new(.5,0,0,12),Size=UDim2.fromOffset(234,44),BackgroundColor3=COR.painel,BorderSizePixel=0,Visible=false,ZIndex=80},touchGui)
 canto(9,touchBar)
 local touchBtns={}
-for i,item in ipairs({{"1","aparencia",1,42},{"2","aparencia",2,42},{"luz","luz",nil,64},{"T","inverter",nil,42}}) do
- local x=({4,50,96,164})[i]
+for i,item in ipairs({{"1","aparencia",1,42},{"2","aparencia",2,42},{"F","luz",nil,42},{"Z","turn",nil,42},{"T","inverter",nil,42}}) do
+ local x=({4,50,96,142,188})[i]
  local btn=criar("TextButton",{Name="Mobile_"..item[1],Text=item[1],Position=UDim2.fromOffset(x,4),Size=UDim2.fromOffset(item[4],36),BackgroundColor3=COR.card,TextColor3=COR.branco,TextSize=15,Font=Enum.Font.GothamBold,BorderSizePixel=0,ZIndex=81},touchBar);canto(6,btn)
  btn.Activated:Connect(function()
   local m=selecionada
@@ -1431,17 +1439,18 @@ RunService.RenderStepped:Connect(function()
  local selected=m and m.Parent and (lock==nil or lock==player.UserId) and souDono(m)
  touchBar.Visible=mobile and selected and not guideOverlay and not formulario and not _G.Nexora_UIBloqueada or false
  local vp=workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280,720)
- touchBar.AnchorPoint=Vector2.new(.5,1)
- touchBar.Position=UDim2.new(.5,0,1,-12)
+ touchBar.AnchorPoint=Vector2.new(.5,0)
+ local inset=game:GetService("GuiService"):GetGuiInset()
+ touchBar.Position=UDim2.new(.5,0,0,math.max(12,inset.Y+8))
  local sc=touchBar:FindFirstChildOfClass("UIScale")
  if not sc then sc=criar("UIScale",{Scale=1},touchBar) end
- sc.Scale=math.min(1,math.max(.1,(vp.X-24)/210))
+ sc.Scale=math.min(1,math.max(.1,(vp.X-24)/234))
  if selected then
   local image=m:GetAttribute("Tipo")=="img"
   for _,n in ipairs({"1","2","T"}) do touchBtns[n].Visible=image end
   touchBtns["1"].BackgroundColor3=m:GetAttribute("Aparencia")==1 and COR.roxo or COR.card
   touchBtns["2"].BackgroundColor3=m:GetAttribute("Aparencia")==2 and COR.roxo or COR.card
-  touchBtns["luz"].BackgroundColor3=m:GetAttribute("Luz")==true and COR.roxo or COR.card
+  touchBtns["F"].BackgroundColor3=m:GetAttribute("Luz")==true and COR.roxo or COR.card
   touchBtns["T"].BackgroundColor3=m:GetAttribute("Invertido")==true and COR.roxo or COR.card
  end
 end)
@@ -2286,12 +2295,6 @@ end
 --==============================================================
 pedirDados()
 
-task.delay(6, function()
-	if not btnTkn.Visible then
-		-- se o jogador ainda nao escolheu Player/Mestre, mostra mesmo assim
-		btnTkn.Visible = true
-		log("Tkn visivel (papel ainda nao escolhido)")
-	end
-end)
+player:GetAttributeChangedSignal("NexoraPapel"):Connect(pedirDados)
 
 log("pronto")

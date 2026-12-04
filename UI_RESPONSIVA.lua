@@ -1,3 +1,11 @@
+-- Nao inicializa ficha/controles no lobby, mesmo em instalacao incorreta.
+local NexoraRS=game:GetService("ReplicatedStorage")
+local NexoraPlayer=game:GetService("Players").LocalPlayer
+local NexoraStart=os.clock()
+while not NexoraRS:GetAttribute("NexoraPlace") and os.clock()-NexoraStart<30 do task.wait(.1) end
+if NexoraRS:GetAttribute("NexoraPlace")~="mesa" then return end
+while not NexoraPlayer:GetAttribute("NexoraSalaPronta") and os.clock()-NexoraStart<90 do task.wait(.1) end
+if not NexoraPlayer:GetAttribute("NexoraSalaPronta") then return end
 -- Nexora V4.2 | LocalScript UIResponsiva em StarterPlayer > StarterPlayerScripts
 -- Estilo quadrado de cantos arredondados; controles externos nunca cobrem boards.
 local Players=game:GetService("Players")
@@ -136,7 +144,7 @@ Run:BindToRenderStep("NexoraUIComposicao",Enum.RenderPriority.Last.Value+10,func
     end
     local resizeHandle=o.Name:match("^BolinhaRedim") or o.Name:match("^Alca%d")
     local tokenActions=o.Name=="ControlesTokenMobile"
-    -- A barra de acoes tem faixa inferior propria: boards comuns nao a ocultam.
+    -- A barra de acoes tem faixa superior propria: boards comuns nao a ocultam.
     local hide=full
     if tokenActions then hide=modalAberto end
     for _,b in ipairs(active) do

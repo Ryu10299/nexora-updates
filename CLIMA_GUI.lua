@@ -1,3 +1,11 @@
+-- Nao inicializa ficha/controles no lobby, mesmo em instalacao incorreta.
+local NexoraRS=game:GetService("ReplicatedStorage")
+local NexoraPlayer=game:GetService("Players").LocalPlayer
+local NexoraStart=os.clock()
+while not NexoraRS:GetAttribute("NexoraPlace") and os.clock()-NexoraStart<30 do task.wait(.1) end
+if NexoraRS:GetAttribute("NexoraPlace")~="mesa" then return end
+while not NexoraPlayer:GetAttribute("NexoraSalaPronta") and os.clock()-NexoraStart<90 do task.wait(.1) end
+if not NexoraPlayer:GetAttribute("NexoraSalaPronta") then return end
 -- Nexora V4.2 - pacote completo
 --[[
 TIPO: LocalScript
@@ -677,171 +685,18 @@ local bordaFic = criar("UIStroke", { Color = COR.ROXO, Thickness = 2, Transparen
 TweenService:Create(bordaFic, TweenInfo.new(1.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
 	{ Transparency = 0.6 }):Play()
 
---==============================================================
--- TELA DE ENTRADA: Player ou Mestre
---==============================================================
-local telaEntrada = criar("Frame", {
-	Name = "TelaEntrada",
-	Size = UDim2.fromScale(1, 1),
-	Position = UDim2.fromScale(0, 0),
-	BackgroundColor3 = Color3.fromRGB(0, 0, 0),
-	BackgroundTransparency = 0,
-	BorderSizePixel = 0,
-	ZIndex = 200,
-}, guiEntrada)
-
-local caixa = criar("Frame", {
-	Name = "Escolha",
-	AnchorPoint = Vector2.new(0.5, 0.5),
-	Position = UDim2.fromScale(0.5, 0.5),
-	Size = UDim2.fromOffset(isMobile and 262 or 420, isMobile and 184 or 210),
-	BackgroundTransparency = 1,
-	ZIndex = 201,
-}, telaEntrada)
-
-criar("TextLabel", {
-	Name = "Subtitulo",
-	BackgroundTransparency = 1,
-	Position = UDim2.new(0, 0, 0, 0),
-	Size = UDim2.new(1, 0, 0, 34),
-	Font = Enum.Font.GothamMedium,
-	Text = "Selecione sua participação na mesa",
-	TextColor3 = COR.BRANCO,
-	TextSize = isMobile and 13 or 18,
-	TextWrapped = true,
-	ZIndex = 202,
-}, caixa)
-
-local function botaoEscolha(nome, texto, desloc, cor)
-	local b = criar("TextButton", {
-		Name = nome,
-		AnchorPoint = Vector2.new(0.5, 0),
-		Position = UDim2.new(0.5, desloc, 0, isMobile and 86 or 100),
-		Size = UDim2.fromOffset(isMobile and 104 or 160, isMobile and 42 or 54),
-		BackgroundColor3 = Color3.fromRGB(10, 18, 34),
-		BackgroundTransparency = 0.05,
-		AutoButtonColor = false,
-		Text = texto,
-		TextColor3 = COR.BRANCO,
-		TextSize = isMobile and 14 or 17,
-		Font = Enum.Font.GothamBold,
-		ZIndex = 202,
-	}, caixa)
-	criar("UICorner", { CornerRadius = UDim.new(0, 10) }, b)
-	local st = criar("UIStroke", { Color = cor, Thickness = 2, Transparency = 0.15 }, b)
-	TweenService:Create(st, TweenInfo.new(1.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
-		{ Transparency = 0.55 }):Play()
-	return b
+-- V4.6: papel automatico, nenhuma tela de escolha nem evento de elevacao.
+guiEntrada.Enabled=false
+local function sincronizarPapel()
+ local papel=player:GetAttribute("NexoraPapel")
+ permissaoMestre=papel=="Mestre"
+ btn.Visible=permissaoMestre;botaoVisivel=permissaoMestre
+ btnFic.Visible=papel~=nil
+ if not permissaoMestre then fechar() end
+ if _G.Ordem_FichaLiberar then _G.Ordem_FichaLiberar(permissaoMestre) end
 end
-
-local btnPlayer = botaoEscolha("BotaoPlayer", "Player", isMobile and -58 or -92, COR.CIANO)
-local btnMestre = botaoEscolha("BotaoMestre", "Mestre", isMobile and 58 or 92, Color3.fromRGB(255, 90, 110))
-
-local participacao = nil
-
-local function esconderTelaEntrada()
-	local alvo = telaEntrada
-	local info = TweenInfo.new(0.45)
-	TweenService:Create(alvo, info, { BackgroundTransparency = 1 }):Play()
-	TweenService:Create(caixa, info, { BackgroundTransparency = 1 }):Play()
-	for _, obj in ipairs(caixa:GetDescendants()) do
-		if obj:IsA("TextLabel") or obj:IsA("TextButton") then
-			TweenService:Create(obj, info, { BackgroundTransparency = 1, TextTransparency = 1 }):Play()
-		elseif obj:IsA("UIStroke") then
-			TweenService:Create(obj, info, { Transparency = 1 }):Play()
-		end
-	end
-	task.delay(0.5, function()
-		telaEntrada.Visible = false
-  guiEntrada.Enabled = false
-	end)
-end
-
-local function pedirElemento(cb)
-	-- a tela preta continua na tela: quem escolhe o elemento aparece por cima
-	if _G.Ordem_PedirElemento then
-		_G.Ordem_PedirElemento(cb)
-		return true
-	end
-	task.spawn(function()
-		for _ = 1, 40 do
-			if _G.Ordem_PedirElemento then
-				_G.Ordem_PedirElemento(cb)
-				return
-			end
-			task.wait(0.25)
-		end
-		log("aviso: FichaGui nao respondeu (tela do elemento nao abriu)")
-		if cb then cb() end
-	end)
-	return true
-end
-
-local avisouServidor = false
-
-local function mandarPapel(novo)
-	if avisouServidor then return end
-	task.spawn(function()
-		local pasta = ReplicatedStorage:WaitForChild("OrdemRemotes", 30)
-		local ctl = pasta and pasta:WaitForChild("PecaControl",30)
-		if not ctl then
-			log("aviso: PecaControl nao existe (TokenServer esta ligado?)")
-			return
-		end
-		local ok=pcall(function() ctl:FireServer("papel", novo) end)
-  avisouServidor=ok
-		log("papel enviado ao servidor: " .. novo)
-	end)
-end
-
-local function liberarInterface(mestre)
-	if participacao then return end -- escolhe uma vez so
-	participacao = mestre and "Mestre" or "Player"
-	_G.Ordem_Papel = participacao
-
-	btnFic.Visible = true
-	permissaoMestre = mestre
-	btn.Visible = mestre
-	botaoVisivel = mestre
-
-	if not mestre then
-		fechar()
-		btn.Visible = false
-		botaoVisivel = false
-	end
-
-	mandarPapel(participacao)
-	print("[ClimaGui] participacao escolhida: " .. participacao)
-
-	-- libera os outros paineis (ficha) pra todos
-	if _G.Ordem_FichaLiberar then
-		task.spawn(_G.Ordem_FichaLiberar, mestre)
-	else
-		task.spawn(function()
-			for _ = 1, 40 do
-				if _G.Ordem_FichaLiberar then
-					_G.Ordem_FichaLiberar(mestre)
-					return
-				end
-				task.wait(0.25)
-			end
-			log("aviso: FichaGui nao respondeu (esta em StarterPlayerScripts?)")
-		end)
-	end
-
-	if mestre then
-		esconderTelaEntrada()
-	else
-  esconderTelaEntrada()
-  task.delay(0.55,function() pedirElemento(function() end) end)
-	end
-
-	-- fecha apenas apos concluir escolha/elemento, sem temporizador cego
-end
-
--- Escolha visivel em PC/celular a cada entrada. O servidor aplica as permissoes.
-guiEntrada.Enabled=true
-telaEntrada.Visible=true
+player:GetAttributeChangedSignal("NexoraPapel"):Connect(sincronizarPapel)
+sincronizarPapel()
 btnFic.Activated:Connect(function()
 	log("clique no botao Fic")
 	-- SEMPRE alterna: abre se estiver fechada, fecha se estiver aberta
@@ -877,8 +732,7 @@ btnFic.Activated:Connect(function()
 	end)
 end)
 
-btnMestre.Activated:Connect(function() liberarInterface(true) end)
-btnPlayer.Activated:Connect(function() liberarInterface(false) end)
+
 
 destacar("Dia")
 nevooLigada = true

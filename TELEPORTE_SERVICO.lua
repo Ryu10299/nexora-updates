@@ -1,0 +1,64 @@
+-- Nexora V4.6 | evolução integrada da V4.2
+local TP=game:GetService("TeleportService")
+local Run=game:GetService("RunService")
+local Players=game:GetService("Players")
+local U=require(script.Parent.NexoraUtil)
+local R=require(script.Parent.SalasServico)
+local E=require(script.Parent.SessaoServico)
+local V=require(script.Parent.ParticipacaoServico)
+local F=require(script.Parent.AmigosServico)
+local C=require(script.Parent.NexoraConfig)
+local T={};local pending={};local notice=nil
+function T.setNotice(remote) notice=remote end
+function T.validate(uid,r,ticket)
+ local m=V.get(uid,r.id)
+ if m and m.estado=="revogado" then error("Acesso revogado.") end
+ if R.member(uid,r) then return true end
+ if ticket.kind=="public" and r.visibilidade=="Pública" then return true end
+ if ticket.kind=="code" and ticket.proof==r.codigo then return true end
+ if ticket.kind=="invite" then return F.check(uid,ticket.proof,r.id) end
+ error("Você não tem acesso a esta sala.")
+end
+function T.join(p,a)
+ if pending[p] then error("Uma conexão já está em andamento.") end
+ if C.MesaPlaceId<=0 or C.LobbyPlaceId<=0 or C.MesaPlaceId==C.LobbyPlaceId then error("Configure as duas PlaceIds antes de conectar.") end
+ local r,kind,proof
+ if a.codigo then r=R.code(a.codigo);kind="code";proof=r.codigo
+ else r=R.get(a.id);kind=a.convite and "invite" or "public";proof=a.convite end
+ T.validate(p.UserId,r,{kind=kind,proof=proof})
+ local ticket=E.reserve(r,p.UserId,kind,proof)
+ pending[p]={room=r.id,token=ticket.token,time=os.time()}
+ local ok,err=pcall(function()
+  local options=Instance.new("TeleportOptions")
+  -- API documentada atual: ID reservado gerado pelo servidor; persistido no registro da sala.
+  options.ReservedServerId=r.route
+  options:SetTeleportData({sala=r.id,ticket=ticket.token})
+  TP:TeleportAsync(C.MesaPlaceId,{p},options)
+ end)
+ if not ok then pcall(E.release,r.id,p.UserId,ticket.token);pending[p]=nil;error("Falha de teleporte. Reserva liberada; tente novamente. "..tostring(err)) end
+ return {conectando=true,mensagem="Conectando à mesa…"}
+end
+function T.back(p)
+ if C.LobbyPlaceId<=0 then error("Configure LobbyPlaceId.") end
+ TP:TeleportAsync(C.LobbyPlaceId,{p});return {conectando=true}
+end
+TP.TeleportInitFailed:Connect(function(p,result,msg,place,options)
+ local v=pending[p]
+ if v then
+  -- Uma falha atrasada não cancela uma tentativa nova.
+  local data=options and options:GetTeleportData()
+  if data and data.ticket~=v.token then return end
+  pcall(E.release,v.room,p.UserId,v.token);pending[p]=nil
+ end
+ if notice and p.Parent then notice:FireClient(p,{erro="Teleporte não concluído. Tente novamente ou continue no lobby."}) end
+end)
+Players.PlayerRemoving:Connect(function(p) pending[p]=nil end) -- vaga permanece até chegada/TTL, não liberar em saída normal
+ task.spawn(function()
+  while true do task.wait(10)
+   for p,v in pairs(pending) do if os.time()-v.time>=C.SeatSeconds then
+    pcall(E.release,v.room,p.UserId,v.token);pending[p]=nil
+    if notice and p.Parent then notice:FireClient(p,{erro="Tempo de conexão esgotado. Tente novamente."}) end
+   end end
+  end
+ end)
+return T

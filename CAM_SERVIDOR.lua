@@ -1,3 +1,8 @@
+-- Contexto validado antes de inicializar qualquer estado da mesa.
+local NexoraContexto=require(script.Parent:WaitForChild("SalaContexto"))
+local NexoraConfig=require(script.Parent:WaitForChild("NexoraConfig"))
+if game.PlaceId~=NexoraConfig.MesaPlaceId then return end
+NexoraContexto.wait()
 -- Nexora V4.2 | Script: CamServer em ServerScriptService
 -- Permissoes e personagem no servidor; somente o Mestre lider envia o enquadramento.
 local Players=game:GetService("Players")
@@ -99,6 +104,7 @@ local function finalizarPose(p,cf)
  if valido(cf) then acompanhar(p,cf) elseif avatarPose[p] then acompanhar(p,avatarPose[p]) end
 end
 avatarEvent.OnServerEvent:Connect(function(p,cf)
+ if not NexoraContexto.authorize(p) then return end
  local m=modo(p)
  if m~="livre" and m~="lider" then return end
  if not valido(cf) then return end
@@ -106,6 +112,7 @@ avatarEvent.OnServerEvent:Connect(function(p,cf)
  avatarClock[p]=now;acompanhar(p,cf)
 end)
 control.OnServerInvoke=function(p,acao,value,cfFinal)
+ if not NexoraContexto.authorize(p) then return {erro="Sala nao autorizada."} end
  if acao=="dados" then return snapshot(p) end
  local papel=p:GetAttribute("NexoraPapel")
  if papel~="Mestre" and papel~="Player" then return {erro="Escolha seu papel."} end
@@ -134,6 +141,7 @@ control.OnServerInvoke=function(p,acao,value,cfFinal)
  divulgar();return snapshot(p)
 end
 frameEvent.OnServerEvent:Connect(function(p,cf,fov)
+ if not NexoraContexto.authorize(p) then return end
  if p~=lider or not mestre(p) or not valido(cf) then return end
  local now=os.clock();if now-lastFrame<1/25 then return end;lastFrame=now
  acompanhar(p,cf)
@@ -165,3 +173,22 @@ end)
 for _,p in ipairs(Players:GetPlayers()) do ligar(p) end
 game:BindToClose(function() for p in pairs(backups) do restaurar(p) end end)
 print("[Nexora] CamServer V4.2 pronto")
+
+local cameraReady=false
+local function saveCamera()
+ if not cameraReady or not NexoraContexto.valid then return end
+ local pose=lastPose and {lastPose:GetComponents()} or nil
+ local ok,err=pcall(NexoraContexto.write,"mesa","camera",{players=playersOn,pose=pose,fov=lastFov})
+ if not ok then warn("[Nexora Cam] Configuracao anterior preservada: "..tostring(err)) end
+end
+local restoreOk,restoreErr=pcall(function()
+ local d=NexoraContexto.read("mesa","camera")
+ if d then
+  playersOn=d.players==true;lastFov=math.clamp(tonumber(d.fov) or 70,1,120)
+  if type(d.pose)=="table" and #d.pose==12 then local cf=CFrame.new(table.unpack(d.pose));if valido(cf) then lastPose=cf end end
+ end
+end)
+if not restoreOk then NexoraContexto.stop("Falha ao ler camera; dados preservados: "..tostring(restoreErr));return end
+cameraReady=true;divulgar()
+ task.spawn(function() while NexoraContexto.valid do task.wait(NexoraConfig.AutoSaveSeconds);saveCamera() end end)
+game:BindToClose(saveCamera)

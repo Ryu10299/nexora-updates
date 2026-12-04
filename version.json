@@ -1,44 +1,44 @@
 {
   "product": "Nexora Tabletop",
-  "version": "4.2.0",
+  "version": "4.6.0",
   "channel": "stable",
   "minimum_installer_version": "1.0.0",
-  "release_notes": "V4.2: colisoes preservadas, template/spawn permanentes, Unions importadas por referencia do modelo, bolinha apenas em tokens e Map refinado.",
+  "release_notes": "V4.6: pacote unificado com todos os 35 scripts, um unico version.json e todos os arquivos na raiz. Lobby, salas persistentes, papeis automaticos, amigos/convites, cenas em blocos e migracao V4.2.",
   "files": [
     {
-      "name": "CAM_GUI",
-      "path": "CAM_GUI.lua",
-      "instance_name": "CamGui",
-      "type": "LocalScript",
-      "target": "StarterPlayerScripts"
-    },
-    {
-      "name": "CAM_SERVIDOR",
-      "path": "CAM_SERVIDOR.lua",
-      "instance_name": "CamServer",
-      "type": "Script",
+      "name": "NEXORA_CONFIG",
+      "path": "NEXORA_CONFIG.lua",
+      "instance_name": "NexoraConfig",
+      "type": "ModuleScript",
       "target": "ServerScriptService"
     },
     {
-      "name": "CLIMA_GUI",
-      "path": "CLIMA_GUI.lua",
-      "instance_name": "ClimaGui",
-      "type": "LocalScript",
-      "target": "StarterPlayerScripts"
-    },
-    {
-      "name": "CLIMA_SERVIDOR",
-      "path": "CLIMA_SERVIDOR.lua",
-      "instance_name": "ClimaServer",
-      "type": "Script",
+      "name": "NEXORA_UTIL",
+      "path": "NEXORA_UTIL.lua",
+      "instance_name": "NexoraUtil",
+      "type": "ModuleScript",
       "target": "ServerScriptService"
     },
     {
-      "name": "FICHA_GUI",
-      "path": "FICHA_GUI.lua",
-      "instance_name": "FichaGui",
-      "type": "LocalScript",
-      "target": "StarterPlayerScripts"
+      "name": "AMIGOS_SERVICO",
+      "path": "AMIGOS_SERVICO.lua",
+      "instance_name": "AmigosServico",
+      "type": "ModuleScript",
+      "target": "ServerScriptService"
+    },
+    {
+      "name": "CENAS_ARMAZENAMENTO",
+      "path": "CENAS_ARMAZENAMENTO.lua",
+      "instance_name": "CenasArmazenamento",
+      "type": "ModuleScript",
+      "target": "ServerScriptService"
+    },
+    {
+      "name": "CENA_REGRAS",
+      "path": "CENA_REGRAS.lua",
+      "instance_name": "CenaRegras",
+      "type": "ModuleScript",
+      "target": "ServerScriptService"
     },
     {
       "name": "FICHA_REGRAS",
@@ -48,25 +48,32 @@
       "target": "ReplicatedStorage"
     },
     {
-      "name": "FICHA_SERVIDOR",
-      "path": "FICHA_SERVIDOR.lua",
-      "instance_name": "FichaServer",
-      "type": "Script",
+      "name": "MAPA_BASE",
+      "path": "MAPA_BASE.lua",
+      "instance_name": "MapaBase",
+      "type": "ModuleScript",
       "target": "ServerScriptService"
     },
     {
-      "name": "INIMIGO_GUI",
-      "path": "INIMIGO_GUI.lua",
-      "instance_name": "InimigoGui",
-      "type": "LocalScript",
-      "target": "StarterPlayerScripts"
+      "name": "MESH_REGRAS",
+      "path": "MESH_REGRAS.lua",
+      "instance_name": "MeshRegras",
+      "type": "ModuleScript",
+      "target": "ServerScriptService"
     },
     {
-      "name": "PISTAS_GUI",
-      "path": "PISTAS_GUI.lua",
-      "instance_name": "PistasGui",
-      "type": "LocalScript",
-      "target": "StarterPlayerScripts"
+      "name": "MIGRACAO_SERVICO",
+      "path": "MIGRACAO_SERVICO.lua",
+      "instance_name": "MigracaoServico",
+      "type": "ModuleScript",
+      "target": "ServerScriptService"
+    },
+    {
+      "name": "PARTICIPACAO_SERVICO",
+      "path": "PARTICIPACAO_SERVICO.lua",
+      "instance_name": "ParticipacaoServico",
+      "type": "ModuleScript",
+      "target": "ServerScriptService"
     },
     {
       "name": "PISTA_IMAGEM",
@@ -76,17 +83,38 @@
       "target": "ServerScriptService"
     },
     {
-      "name": "TOKEN_GUI",
-      "path": "TOKEN_GUI.lua",
-      "instance_name": "TokenGui",
-      "type": "LocalScript",
-      "target": "StarterPlayerScripts"
+      "name": "SALAS_SERVICO",
+      "path": "SALAS_SERVICO.lua",
+      "instance_name": "SalasServico",
+      "type": "ModuleScript",
+      "target": "ServerScriptService"
     },
     {
-      "name": "TOKEN_SERVIDOR",
-      "path": "TOKEN_SERVIDOR.lua",
-      "instance_name": "TokenServer",
-      "type": "Script",
+      "name": "SALA_CONTEXTO",
+      "path": "SALA_CONTEXTO.lua",
+      "instance_name": "SalaContexto",
+      "type": "ModuleScript",
+      "target": "ServerScriptService"
+    },
+    {
+      "name": "SESSAO_SERVICO",
+      "path": "SESSAO_SERVICO.lua",
+      "instance_name": "SessaoServico",
+      "type": "ModuleScript",
+      "target": "ServerScriptService"
+    },
+    {
+      "name": "SISTEMAS_REGISTRO",
+      "path": "SISTEMAS_REGISTRO.lua",
+      "instance_name": "SistemasRegistro",
+      "type": "ModuleScript",
+      "target": "ServerScriptService"
+    },
+    {
+      "name": "TELEPORTE_SERVICO",
+      "path": "TELEPORTE_SERVICO.lua",
+      "instance_name": "TeleporteServico",
+      "type": "ModuleScript",
       "target": "ServerScriptService"
     },
     {
@@ -104,9 +132,86 @@
       "target": "ReplicatedStorage"
     },
     {
-      "name": "UI_RESPONSIVA",
-      "path": "UI_RESPONSIVA.lua",
-      "instance_name": "UIResponsiva",
+      "name": "CAM_SERVIDOR",
+      "path": "CAM_SERVIDOR.lua",
+      "instance_name": "CamServer",
+      "type": "Script",
+      "target": "ServerScriptService"
+    },
+    {
+      "name": "CLIMA_SERVIDOR",
+      "path": "CLIMA_SERVIDOR.lua",
+      "instance_name": "ClimaServer",
+      "type": "Script",
+      "target": "ServerScriptService"
+    },
+    {
+      "name": "FICHA_SERVIDOR",
+      "path": "FICHA_SERVIDOR.lua",
+      "instance_name": "FichaServer",
+      "type": "Script",
+      "target": "ServerScriptService"
+    },
+    {
+      "name": "LOBBY_SERVIDOR",
+      "path": "LOBBY_SERVIDOR.lua",
+      "instance_name": "LobbyServer",
+      "type": "Script",
+      "target": "ServerScriptService"
+    },
+    {
+      "name": "MAP_SERVIDOR",
+      "path": "MAP_SERVIDOR.lua",
+      "instance_name": "MapServer",
+      "type": "Script",
+      "target": "ServerScriptService"
+    },
+    {
+      "name": "MESA_SERVIDOR",
+      "path": "MESA_SERVIDOR.lua",
+      "instance_name": "MesaServer",
+      "type": "Script",
+      "target": "ServerScriptService"
+    },
+    {
+      "name": "TOKEN_SERVIDOR",
+      "path": "TOKEN_SERVIDOR.lua",
+      "instance_name": "TokenServer",
+      "type": "Script",
+      "target": "ServerScriptService"
+    },
+    {
+      "name": "CAM_GUI",
+      "path": "CAM_GUI.lua",
+      "instance_name": "CamGui",
+      "type": "LocalScript",
+      "target": "StarterPlayerScripts"
+    },
+    {
+      "name": "CLIMA_GUI",
+      "path": "CLIMA_GUI.lua",
+      "instance_name": "ClimaGui",
+      "type": "LocalScript",
+      "target": "StarterPlayerScripts"
+    },
+    {
+      "name": "FICHA_GUI",
+      "path": "FICHA_GUI.lua",
+      "instance_name": "FichaGui",
+      "type": "LocalScript",
+      "target": "StarterPlayerScripts"
+    },
+    {
+      "name": "INIMIGO_GUI",
+      "path": "INIMIGO_GUI.lua",
+      "instance_name": "InimigoGui",
+      "type": "LocalScript",
+      "target": "StarterPlayerScripts"
+    },
+    {
+      "name": "LOBBY_GUI",
+      "path": "LOBBY_GUI.lua",
+      "instance_name": "LobbyGui",
       "type": "LocalScript",
       "target": "StarterPlayerScripts"
     },
@@ -118,32 +223,32 @@
       "target": "StarterPlayerScripts"
     },
     {
-      "name": "MAP_SERVIDOR",
-      "path": "MAP_SERVIDOR.lua",
-      "instance_name": "MapServer",
-      "type": "Script",
-      "target": "ServerScriptService"
+      "name": "MESA_GUI",
+      "path": "MESA_GUI.lua",
+      "instance_name": "MesaGui",
+      "type": "LocalScript",
+      "target": "StarterPlayerScripts"
     },
     {
-      "name": "CENA_REGRAS",
-      "path": "CENA_REGRAS.lua",
-      "instance_name": "CenaRegras",
-      "type": "ModuleScript",
-      "target": "ServerScriptService"
+      "name": "PISTAS_GUI",
+      "path": "PISTAS_GUI.lua",
+      "instance_name": "PistasGui",
+      "type": "LocalScript",
+      "target": "StarterPlayerScripts"
     },
     {
-      "name": "MESH_REGRAS",
-      "path": "MESH_REGRAS.lua",
-      "instance_name": "MeshRegras",
-      "type": "ModuleScript",
-      "target": "ServerScriptService"
+      "name": "TOKEN_GUI",
+      "path": "TOKEN_GUI.lua",
+      "instance_name": "TokenGui",
+      "type": "LocalScript",
+      "target": "StarterPlayerScripts"
     },
     {
-      "name": "MAPA_BASE",
-      "path": "MAPA_BASE.lua",
-      "instance_name": "MapaBase",
-      "type": "ModuleScript",
-      "target": "ServerScriptService"
+      "name": "UI_RESPONSIVA",
+      "path": "UI_RESPONSIVA.lua",
+      "instance_name": "UIResponsiva",
+      "type": "LocalScript",
+      "target": "StarterPlayerScripts"
     }
   ]
 }

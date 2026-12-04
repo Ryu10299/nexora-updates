@@ -1,3 +1,8 @@
+-- Contexto validado antes de inicializar qualquer estado da mesa.
+local NexoraContexto=require(script.Parent:WaitForChild("SalaContexto"))
+local NexoraConfig=require(script.Parent:WaitForChild("NexoraConfig"))
+if game.PlaceId~=NexoraConfig.MesaPlaceId then return end
+NexoraContexto.wait()
 -- Nexora V4.2 | Script: MapServer em ServerScriptService
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
@@ -19,11 +24,14 @@ local get=ensure(rem,"MapasDados","RemoteFunction")
 local ctl=ensure(rem,"MapasControl","RemoteFunction")
 local notice=ensure(rem,"MapasAviso","RemoteEvent")
 local store
-pcall(function() store=DS:GetDataStore("Nexora_Cenas_v4") end)
+store=NexoraContexto.store("cenas")
+local Blocks=require(script.Parent.CenasArmazenamento)
 local banks={};local locks={};local last={};local sceneBusy=false
 local activeId=nil;local activeOwner=nil
+local recoveryReady=false
+local recoveryBlocked=false
 local function api(action,payload)
- local f=SS:FindFirstChild("NexoraCenas")
+ local f=SS:FindFirstChild("NexoraCenas") or SS:WaitForChild("NexoraCenas",60)
  if not f or not f:IsA("BindableFunction") then error("Atualize TokenServer V4.2.") end
  return f:Invoke(action,payload)
 end
@@ -64,7 +72,7 @@ local function summaries(s)
 end
 local function view(p,b)
  local folders={}
- for _,f in ipairs(b.pastas) do table.insert(folders,{id=f.id,nome=f.nome,parent=f.parent,salva=f.cena~=nil,itens=summaries(f.cena)}) end
+ for _,f in ipairs(b.pastas) do table.insert(folders,{id=f.id,nome=f.nome,parent=f.parent,salva=f.cenaRev~=nil,itens=f.resumo or summaries(f.cena)}) end
  return {pastas=folders,atual=activeOwner==p.UserId and activeId or nil,carregando=sceneBusy,owner=p.UserId}
 end
 local function mirror(p,b)
@@ -77,21 +85,28 @@ local function mirror(p,b)
  for _,f in ipairs(b.pastas) do local o=Instance.new("Folder");o.Name=f.nome;o:SetAttribute("CenaId",f.id);o:SetAttribute("Dono",p.UserId);made[f.id]=o end
  for _,f in ipairs(b.pastas) do
   local o=made[f.id];o.Parent=made[f.parent] or folder
-  for i,item in ipairs(summaries(f.cena)) do local v=Instance.new("StringValue");v.Name=item.nome;v.Value=item.tipo;v:SetAttribute("Tipo",item.tipo);v.Parent=o end
+  for i,item in ipairs(f.resumo or summaries(f.cena)) do local v=Instance.new("StringValue");v.Name=item.nome;v.Value=item.tipo;v:SetAttribute("Tipo",item.tipo);v.Parent=o end
  end
 end
 local function persist(p,b)
- if not store then error("DataStore indisponível; cena não foi salva.") end
- local encoded=Http:JSONEncode(b)
- if #encoded>3500000 then error("Suas cenas excedem 3,5 MB. Reduza objetos ou exclua cenas antigas.") end
- local ok,err=false,nil
- for attempt=1,4 do
-  ok,err=pcall(function() store:UpdateAsync("usuario_"..p.UserId,function() return b end) end)
-  if ok then break end;task.wait(math.min(attempt,3))
+ local nextBank=copy(b);local changes={}
+ local kept={}
+ for _,f in ipairs(nextBank.pastas) do kept[f.id]=true end
+ local oldBank=banks[tostring(p.UserId)]
+ for _,f in ipairs(oldBank and oldBank.pastas or {}) do if not kept[f.id] then changes["cenas:cena_"..f.id]={deleted=true} end end
+ for _,f in ipairs(nextBank.pastas) do
+  if f.cena then
+   local m=Blocks.prepare(NexoraContexto.room.id,f.cena)
+   f.resumo=summaries(f.cena);f.cenaRev=m.revision;f.bytes=m.bytes
+   changes["cenas:cena_"..f.id]=m;f.cena=nil
+  end
  end
- if not ok then error("Falha ao gravar cenas; alterações anteriores preservadas: "..tostring(err)) end
- banks[tostring(p.UserId)]=b;mirror(p,b)
+ changes["cenas:usuario_"..p.UserId]=Blocks.prepare(NexoraContexto.room.id,nextBank)
+ NexoraContexto.commitMany(changes)
+ banks[tostring(p.UserId)]=nextBank;mirror(p,nextBank)
+ return nextBank
 end
+
 local EXCLUDE={Mapas=true,OrdemPecas=true,["3DModelos"]=true,Pistas=true,NexoraColisoes=true,NexoraVisualTokens=true,Camera=true,Terrain=true}
 local function roots()
  local entries={}
@@ -125,7 +140,11 @@ local function loadScene(p,f)
  Base.refresh()
  if not api("estado").pronto then error("TokenServer ainda está carregando.") end
  if sceneBusy then error("Uma troca de cena já está em andamento.") end
- if not f.cena then error("Esta pasta ainda não tem cena salva. Use Salvar primeiro.") end
+ if not f.cena then
+  if not f.cenaRev then error("Esta pasta ainda nao tem cena salva. Use Salvar primeiro.") end
+  f=copy(f);f.cena=store:GetAsync("cena_"..f.id)
+  if not f.cena then error("Revisao ausente. Cena atual preservada.") end
+ end
  sceneBusy=true;rem:SetAttribute("CenaCarregando",true)
  local frozen=Base.freezePlayers()
  local stage={};local sources={};local old=roots();local oldTokens={};local oldFlags={};local changed=false
@@ -154,13 +173,14 @@ local function loadScene(p,f)
    notice:FireAllClients({tipo="progresso",atual=i,total=#stage,nome=f.nome})
    task.wait(.12)
   end
+  NexoraContexto.write("mesa","ativa",{id=f.id,owner=p.UserId,nome=f.nome,cena=f.cena})
   for _,o in ipairs(old) do o:Destroy() end
   local keep={};for _,source in ipairs(sources) do keep[source.obj]=true end
   for _,kind in ipairs({"3DModelos","Pistas"}) do
    local lib=workspace:FindFirstChild(kind)
    if lib then for _,o in ipairs(lib:GetChildren()) do if o:GetAttribute("NexoraCenaFonte")==true and not keep[o] then o:Destroy() end end end
   end
-  activeId=f.id;activeOwner=p.UserId
+  activeId=f.id;activeOwner=p.UserId;recoveryBlocked=false
  end)
  if not ok then
   for _,o in ipairs(stage) do pcall(function() o:Destroy() end) end
@@ -177,13 +197,16 @@ local function loadScene(p,f)
  if not ok then error(err) end
 end
 get.OnServerInvoke=function(p)
+ if not NexoraContexto.authorize(p) then return {erro="Sala nao autorizada."} end
  if p:GetAttribute("NexoraPapel")~="Mestre" then return {erro="Apenas o Mestre pode gerenciar a cena compartilhada."} end
  if last[p] and os.clock()-last[p]<.3 then return {erro="Aguarde um instante."} end;last[p]=os.clock()
  local ok,result=pcall(function() local b=bank(p);mirror(p,b);return view(p,b) end)
  return ok and result or {erro=tostring(result)}
 end
 ctl.OnServerInvoke=function(p,action,arg)
+ if not NexoraContexto.authorize(p) then return {erro="Sala nao autorizada."} end
  if p:GetAttribute("NexoraPapel")~="Mestre" then return {erro="Apenas o Mestre pode gerenciar a cena compartilhada."} end
+ if not recoveryReady then return {erro="Mesa ainda restaurando. Aguarde."} end
  if type(action)~="string" or type(arg)~="table" then return {erro="Pedido inválido."} end
  local key=tostring(p.UserId)
  if locks[key] then return {erro="Uma operação já está em andamento."} end
@@ -194,17 +217,17 @@ ctl.OnServerInvoke=function(p,action,arg)
   if action=="criar" then
    local name=type(arg.nome)=="string" and arg.nome:match("^%s*(.-)%s*$") or ""
    if name=="" or #name>60 then error("Nome deve ter de 1 a 60 bytes.") end
-   if #b.pastas>=60 then error("Limite de 60 pastas por usuário.") end
+   if #b.pastas>=NexoraConfig.MaxFolders then error("Limite de 60 pastas por usuário.") end
    if arg.parent and not find(b,arg.parent) then error("Pasta pai inválida.") end
    for _,f in ipairs(b.pastas) do if f.parent==arg.parent and f.nome==name then error("Já existe uma pasta com esse nome neste nível.") end end
    local nextBank=copy(b);local id=Http:GenerateGUID(false)
-   table.insert(nextBank.pastas,{id=id,nome=name,parent=arg.parent});persist(p,nextBank)
+   table.insert(nextBank.pastas,{id=id,nome=name,parent=arg.parent});nextBank=persist(p,nextBank)
    local d=view(p,nextBank);d.criado=id;return d
   elseif action=="excluir" then
    if not find(b,arg.id) then error("Pasta inválida ou de outro usuário.") end
    local removed={[arg.id]=true};local changed=true
    while changed do changed=false;for _,f in ipairs(b.pastas) do if f.parent and removed[f.parent] and not removed[f.id] then removed[f.id]=true;changed=true end end end
-   local nextBank=copy(b);local keep={};for _,f in ipairs(nextBank.pastas) do if not removed[f.id] then keep[#keep+1]=f end end;nextBank.pastas=keep;persist(p,nextBank)
+   local nextBank=copy(b);local keep={};for _,f in ipairs(nextBank.pastas) do if not removed[f.id] then keep[#keep+1]=f end end;nextBank.pastas=keep;nextBank=persist(p,nextBank)
    if activeOwner==p.UserId and removed[activeId] then activeId=nil end
    return view(p,nextBank)
   elseif action=="salvar" then
@@ -212,8 +235,10 @@ ctl.OnServerInvoke=function(p,action,arg)
    sceneBusy=true;rem:SetAttribute("CenaCarregando",true)
    local captured,snapshot=pcall(capture);sceneBusy=false;rem:SetAttribute("CenaCarregando",false)
    if not captured then warn("[Nexora Map] Salvar: "..tostring(snapshot));error(snapshot) end
-   local nextBank=copy(b);find(nextBank,arg.id).cena=snapshot;persist(p,nextBank)
-   activeOwner=p.UserId;activeId=arg.id;return view(p,nextBank)
+   local nextBank=copy(b);find(nextBank,arg.id).cena=snapshot;nextBank=persist(p,nextBank)
+   activeOwner=p.UserId;activeId=arg.id
+   NexoraContexto.write("mesa","ativa",{id=arg.id,owner=p.UserId,nome=find(nextBank,arg.id).nome,cena=snapshot})
+   return view(p,nextBank)
   elseif action=="carregar" then
    local f=find(b,arg.id);if not f then error("Pasta inválida ou de outro usuário.") end
    loadScene(p,f);return view(p,b)
@@ -221,7 +246,7 @@ ctl.OnServerInvoke=function(p,action,arg)
    Base.refresh();sceneBusy=true
    local done,why=pcall(function() for _,o in ipairs(roots()) do o:Destroy() end;api("limpar") end)
    sceneBusy=false;if not done then error(why) end
-   activeId=nil;activeOwner=nil;return view(p,b)
+   activeId=nil;activeOwner=nil;NexoraContexto.write("mesa","ativa",{vazia=true});return view(p,b)
   end
   error("Ação inválida.")
  end)
@@ -230,3 +255,31 @@ ctl.OnServerInvoke=function(p,action,arg)
 end
 Players.PlayerRemoving:Connect(function(p) last[p]=nil end)
 print("[Nexora] MapServer V4.2: cenas por usuário, salvamento confirmado e troca gradual.")
+
+-- Recuperacao da ultima cena confirmada, mesmo se o Mestre estiver offline.
+local liveBusy=false
+local function saveLive()
+ if liveBusy or sceneBusy or not recoveryReady or recoveryBlocked or not NexoraContexto.valid then return end
+ liveBusy=true
+ local ok,err=pcall(function()
+  local snapshot=capture()
+  NexoraContexto.write("mesa","ativa",{id=activeId,owner=activeOwner,nome="Mesa atual",cena=snapshot})
+ end)
+ liveBusy=false
+ if not ok then warn("[Nexora Map] Autosave falhou; revisao anterior mantida: "..tostring(err)) end
+end
+local recoveryOk,recoveryError=pcall(function()
+ local live=NexoraContexto.read("mesa","ativa")
+ if live and not live.vazia and live.cena then
+  local start=os.clock()
+  while not api("estado").pronto and os.clock()-start<120 do task.wait(.2) end
+  loadScene({UserId=NexoraContexto.room.dono},{id=live.id,nome=live.nome or "Mesa atual",cena=live.cena})
+ end
+end)
+if not recoveryOk then
+ recoveryBlocked=true;warn("[Nexora Map] Restauracao falhou; autosave bloqueado: "..tostring(recoveryError))
+ notice:FireAllClients({tipo="fim",ok=false,erro="Falha ao restaurar mesa. Dados preservados; tente Carregar no Map."})
+end
+recoveryReady=true;rem:SetAttribute("CenaCarregando",false)
+ task.spawn(function() while NexoraContexto.valid do task.wait(NexoraConfig.AutoSaveSeconds);saveLive() end end)
+game:BindToClose(saveLive)

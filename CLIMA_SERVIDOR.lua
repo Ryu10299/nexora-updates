@@ -1,3 +1,8 @@
+-- Contexto validado antes de inicializar qualquer estado da mesa.
+local NexoraContexto=require(script.Parent:WaitForChild("SalaContexto"))
+local NexoraConfig=require(script.Parent:WaitForChild("NexoraConfig"))
+if game.PlaceId~=NexoraConfig.MesaPlaceId then return end
+NexoraContexto.wait()
 -- Nexora V4.2 - pacote completo
 --[[
 TIPO: Script
@@ -410,6 +415,7 @@ RunService.Heartbeat:Connect(function(dt)
  escrever(atualCena);escreverNevoa(atualNevoa)
 end)
 remote.OnServerEvent:Connect(function(plr,acao,valor)
+ if not NexoraContexto.authorize(plr) then return end
  if acao=="Estado" then remote:FireClient(plr,estado());return end
  if plr:GetAttribute("NexoraPapel")~="Mestre" then return end
  if acao=="AjustarNevoa" then
@@ -459,6 +465,31 @@ Players.PlayerRemoving:Connect(function(p) ultimoAjuste[p]=nil end)
 Players.PlayerAdded:Connect(function(p)
  p.CharacterAdded:Connect(function() task.wait(1);remote:FireClient(p,estado()) end)
 end)
+
+local climateReady=false
+local function saveClimate()
+ if not climateReady or not NexoraContexto.valid then return end
+ local d=estado();d.hora=anacronismoHora;d.tempo=anacronismoTempo
+ local ok,err=pcall(NexoraContexto.write,"mesa","clima",d)
+ if not ok then warn("[Nexora Clima] Configuracao anterior preservada: "..tostring(err)) end
+end
+local okRestore,restoreError=pcall(function()
+ local d=NexoraContexto.read("mesa","clima")
+ if d then
+  if CLIMAS[d.clima] then climaAtual=d.clima end
+  nevooLigada=d.nevoa==true
+  for _,kind in ipairs({"normal","sangue"}) do
+   local v=d.ajustesNevoa and d.ajustesNevoa[kind]
+   if v then ajustesNevoa[kind]={densidade=math.clamp(tonumber(v.densidade) or .68,0,1),forca=math.clamp(tonumber(v.forca) or 2.8,0,10)} end
+  end
+  atualCena=copiar(CLIMAS[climaAtual]);atualNevoa=alvoNevoa()
+  anacronismoAtivo=d.anacronismo==true;anacronismoHora=tonumber(d.hora) or 6;anacronismoTempo=tonumber(d.tempo) or 0
+ end
+end)
+if not okRestore then NexoraContexto.stop("Falha ao ler clima; dados preservados: "..tostring(restoreError));return end
+climateReady=true
+ task.spawn(function() while NexoraContexto.valid do task.wait(NexoraConfig.AutoSaveSeconds);saveClimate() end end)
+game:BindToClose(saveClimate)
 -- A flag e a atmosfera comecam ambas desligadas, antes de qualquer pedido.
 escrever(atualCena);escreverNevoa(atualNevoa)
 print("[ClimaServer] V4.2 pronto; nevoa inicial OFF")

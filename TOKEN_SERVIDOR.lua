@@ -1,3 +1,8 @@
+-- Contexto validado antes de inicializar qualquer estado da mesa.
+local NexoraContexto=require(script.Parent:WaitForChild("SalaContexto"))
+local NexoraConfig=require(script.Parent:WaitForChild("NexoraConfig"))
+if game.PlaceId~=NexoraConfig.MesaPlaceId then return end
+NexoraContexto.wait()
 -- Nexora V4.2 - pacote completo
 --[[
 TIPO: Script
@@ -67,7 +72,7 @@ local pecaAviso = remote("PecaAviso", "RemoteEvent")
 local selecionar = remote("SelecionarToken", "RemoteFunction")
 local pedidosEvento=remote("PedidosColocacao","RemoteEvent")
 local pedidosDados=remote("PedidosColocacaoDados","RemoteFunction")
-local papeis = {}    -- [userId] = "Mestre" / "Player"
+-- Papel pertence exclusivamente ao dono persistido da sala.
 local boards = {}    -- ["userId"] = { extras = {}, pastas = {}, mapa = {} }
 local seq = 0
 local mudou = false
@@ -121,6 +126,7 @@ local function podeMexer(p, m, movimento)
 end
 
 selecionar.OnServerInvoke = function(p, m)
+ if not NexoraContexto.authorize(p) then return {erro="Sala nao autorizada."} end
  if remotes:GetAttribute("CenaCarregando")==true then return false end
  if m == nil then liberar(p); return true end
  if typeof(m) ~= "Instance" or not m:IsA("Model") or m.Parent ~= pecasFolder then return false end
@@ -427,7 +433,7 @@ end
 --==============================================================
 local store, temStore = nil, false
 pcall(function()
-	store = DataStoreService:GetDataStore("OrdemP_Pecas_v2")
+	store = NexoraContexto.store("tokens")
 	temStore = store ~= nil
 end)
 
@@ -479,16 +485,24 @@ local function restaurarFonteCena(v,parent)
  local m=roots[1];m.Name=v.nome;m:SetAttribute("NexoraCenaFonte",true);m:SetAttribute("CatalogoOculto",true);m.Parent=parent;return true
 end
 local ultimoSalve = 0
+local savingTokens=false
 local function salvar(agora)
+ if savingTokens then mudou=true;return end
  if remotes:GetAttribute("CenaCarregando")==true then return end
 	if not temStore then return end
 	if not agora and not mudou then return end
-	if not agora and os.clock() - ultimoSalve < 3 then return end
+	if not agora and os.clock() - ultimoSalve < NexoraConfig.AutoSaveSeconds then return end
 	mudou = false
 	ultimoSalve = os.clock()
 
-	pcall(function()
-		store:SetAsync("tabuleiro", { v = 2, pecas = serializarPecas() })
+ savingTokens=true
+ local pending={}
+ local batch={SetAsync=function(_,key,value)
+  pending["tokens:"..key]=require(script.Parent.CenasArmazenamento).prepare(NexoraContexto.room.id,value)
+ end}
+ local ok,err=pcall(function()
+
+		batch:SetAsync("tabuleiro", { v = 2, pecas = serializarPecas() })
   local catalogo={};for _,m in ipairs(pastaPistas():GetChildren()) do
    local nodes=salvarFonteCena(m)
    if nodes then table.insert(catalogo,{nome=m.Name,nodes=nodes})
@@ -496,19 +510,19 @@ local function salvar(agora)
     table.insert(catalogo,{nome=m.Name,oculto=m:GetAttribute("CatalogoOculto")==true,imagem=true,frente=m:GetAttribute("Frente"),tras=m:GetAttribute("Tras")})
    else local id=tonumber(m:GetAttribute("AssetId"));if id then table.insert(catalogo,{nome=m.Name,id=id,oculto=m:GetAttribute("CatalogoOculto")==true}) end end
   end
-  store:SetAsync("catalogoPistas",catalogo)
+  batch:SetAsync("catalogoPistas",catalogo)
   local modelos={};for _,m in ipairs(pastaObjetos():GetChildren()) do
    local nodes=salvarFonteCena(m)
    local id=tonumber(m:GetAttribute("AssetId"));if nodes then table.insert(modelos,{nome=m.Name,nodes=nodes}) elseif id then table.insert(modelos,{nome=m.Name,id=id,dono=m:GetAttribute("CatalogoDono"),oculto=m:GetAttribute("CatalogoOculto")==true}) end
   end
-  store:SetAsync("catalogoModelos",modelos)
-	end)
-	pcall(function()
-		store:SetAsync("boards", boards)
-	end)
-	pcall(function()
-		store:SetAsync("papeis", papeis)
-	end)
+  batch:SetAsync("catalogoModelos",modelos)
+ batch:SetAsync("boards", boards)
+
+ end)
+ if ok then ok,err=pcall(NexoraContexto.commitMany,pending) end
+ savingTokens=false
+ if not ok then mudou=true;warn("[Nexora] Tabuleiro nao salvo; revisao anterior preservada: "..tostring(err)) end
+
 end
 
 local function reconstruir(it,semColisao)
@@ -544,23 +558,25 @@ local function carregar()
 
 	-- Restaura as fontes antes das pecas para os clientes nao perderem a geometria.
  local okmods,mods=pcall(function() return store:GetAsync("catalogoModelos") end)
+ if not okmods then error("Falha de leitura catalogoModelos; salvamento bloqueado.") end
  if okmods and type(mods)=="table" then
   for i,v in ipairs(mods) do
    if i>300 then break end
    if type(v)=="table" and type(v.nome)=="string" and type(v.nodes)=="table" and not pastaObjetos():FindFirstChild(v.nome) then
-    restaurarFonteCena(v,pastaObjetos())
+    if not restaurarFonteCena(v,pastaObjetos()) then error("Fonte de modelo nao pode ser restaurada.") end
    elseif type(v)=="table" and type(v.nome)=="string" and tonumber(v.id) and not pastaObjetos():FindFirstChild(v.nome) then
     local loaded,model=carregarAsset(tonumber(v.id))
-    if loaded and model then limparModelo(model);model.Name=v.nome;model:SetAttribute("AssetId",tonumber(v.id));model:SetAttribute("CatalogoDono",tonumber(v.dono));model:SetAttribute("CatalogoOculto",v.oculto==true);model.Parent=pastaObjetos() end
+    if loaded and model then limparModelo(model);model.Name=v.nome;model:SetAttribute("AssetId",tonumber(v.id));model:SetAttribute("CatalogoDono",tonumber(v.dono));model:SetAttribute("CatalogoOculto",v.oculto==true);model.Parent=pastaObjetos() else error("Asset de modelo indisponivel; revisao preservada.") end
    end
   end
  end
  local okcat,cat=pcall(function() return store:GetAsync("catalogoPistas") end)
+ if not okcat then error("Falha de leitura catalogoPistas; salvamento bloqueado.") end
  if okcat and type(cat)=="table" then
   for i,v in ipairs(cat) do
    if i>300 then break end
    if type(v)=="table" and type(v.nome)=="string" and type(v.nodes)=="table" and not pastaPistas():FindFirstChild(v.nome) then
-    restaurarFonteCena(v,pastaPistas())
+    if not restaurarFonteCena(v,pastaPistas()) then error("Fonte de pista nao pode ser restaurada.") end
    elseif type(v)=="table" and type(v.nome)=="string" and #v.nome<=48 and v.imagem==true and not pastaPistas():FindFirstChild(v.nome) then
     local f,t=normalizar(v.frente),normalizar(v.tras)
     if f and t then f=resolverImagem(f);t=resolverImagem(t);local m=criarPistaImagem(v.nome,f,t);if m then m:SetAttribute("CatalogoOculto",v.oculto==true);m.Parent=pastaPistas() end end
@@ -569,30 +585,18 @@ local function carregar()
     if ok and model then
      limparPista(model)
      model.Name=v.nome;model:SetAttribute("CatalogoOculto",v.oculto==true);model:SetAttribute("AssetId",tonumber(v.id));model:SetAttribute("Pista",true);model.Parent=pastaPistas()
-    else warn("[Nexora] Pista nao pode ser recarregada: "..v.nome) end
+    else error("Pista nao pode ser recarregada: "..v.nome) end
    end
   end
  end
  local ok, dados = pcall(function() return store:GetAsync("tabuleiro") end)
+ if not ok then error("Falha de leitura tabuleiro; salvamento bloqueado.") end
 	if ok and type(dados) == "table" and type(dados.pecas) == "table" then
 		for _, it in ipairs(dados.pecas) do reconstruir(it) end
 	end
 
-	local okp, pp = pcall(function() return store:GetAsync("papeis") end)
-	if okp and type(pp) == "table" then
-		for k, v in pairs(pp) do
-			if type(k) == "string" and (v == "Mestre" or v == "Player") then
-				papeis[k] = v
-			end
-		end
-	end
-
-	for _,m in ipairs(pecasFolder:GetChildren()) do
-  if m:GetAttribute("Pista")~=true and papeis[tostring(m:GetAttribute("Dono"))]=="Mestre" then
-   m:SetAttribute("MovimentoLivre",true)
-  end
- end
  local ok2, bd = pcall(function() return store:GetAsync("boards") end)
+ if not ok2 then error("Falha de leitura boards; salvamento bloqueado.") end
 	if ok2 and type(bd) == "table" then
 		for k, v in pairs(bd) do
 			if type(v) == "table" and type(k) == "string" then
@@ -757,7 +761,8 @@ local function atualizarPedidos()
  local data=snapshotPedidos()
  for _,pl in ipairs(Players:GetPlayers()) do if ehMestre(pl) then pedidosEvento:FireClient(pl,data) end end
 end
-pedidosDados.OnServerInvoke=function(p) return ehMestre(p) and snapshotPedidos() or {} end
+pedidosDados.OnServerInvoke=function(p)
+ if not NexoraContexto.authorize(p) then return {erro="Sala nao autorizada."} end return ehMestre(p) and snapshotPedidos() or {} end
 local function colocar(p,acao,a,b,c)
  if not p.Parent or not p:GetAttribute("NexoraPapel") then return end
  if acao=="spawn" then
@@ -804,24 +809,11 @@ end)
 -- ACOES
 --==============================================================
 pecaControl.OnServerEvent:Connect(function(p, acao, a, b, c)
+ if not NexoraContexto.authorize(p) then return end
  if remotes:GetAttribute("CenaCarregando")==true then return end
 	if type(acao) ~= "string" then return end
 
-	if acao == "papel" then
-  if p:GetAttribute("NexoraPapel") then avisar(p); return end
-  if a~="Player" and a~="Mestre" then return end
-		local novo = (a == "Mestre") and "Mestre" or "Player"
-		papeis[chave(p)] = novo
-  p:SetAttribute("NexoraPapel", novo)
-		mudou = true
-		-- grava na hora: se o jogador sair logo, o papel nao se perde
-		pcall(function()
-			if temStore then store:SetAsync("papeis", papeis) end
-		end)
-		avisar(p)
-		print("[OrdemP] papel de " .. p.Name .. ": " .. novo)
-		return
-	end
+ if acao=="papel" then return end -- rota legada definitivamente desativada
 
 	if not p:GetAttribute("NexoraPapel") then return end
 
@@ -1187,6 +1179,7 @@ pecaControl.OnServerEvent:Connect(function(p, acao, a, b, c)
 end)
 
 getDados.OnServerInvoke = function(p)
+ if not NexoraContexto.authorize(p) then return {erro="Sala nao autorizada."} end
 	return dadosDe(p)
 end
 
@@ -1272,15 +1265,16 @@ end)
 
 task.spawn(function()
 	while true do
-		task.wait(8)
+		task.wait(NexoraConfig.AutoSaveSeconds)
 		salvar(false)
 	end
 end)
 
-carregar()
+local loadOk,loadErr=pcall(carregar)
+if not loadOk then NexoraContexto.stop("Falha de leitura do tabuleiro; dados preservados: "..tostring(loadErr));return end
 cenasProntas=true
 
-remotes:SetAttribute("NexoraTokenVersao","4.2")
+remotes:SetAttribute("NexoraTokenVersao","4.6")
 print("[OrdemP] TokenServer pronto (" .. #pecasFolder:GetChildren() .. " pecas no mapa)")
 if not temStore then
 	print("[OrdemP] TokenServer: ligue Enable Studio Access to API Services pra salvar")

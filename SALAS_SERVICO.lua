@@ -1,0 +1,102 @@
+-- Nexora V4.6 | evolução integrada da V4.2
+local DS=game:GetService("DataStoreService")
+local Text=game:GetService("TextService")
+local U=require(script.Parent.NexoraUtil)
+local V=require(script.Parent.ParticipacaoServico)
+local S=require(script.Parent.SistemasRegistro)
+local C=require(script.Parent.NexoraConfig)
+local rooms=DS:GetDataStore("Nexora_Salas_v46")
+local codes=DS:GetDataStore("Nexora_Codigos_v46")
+local requests=DS:GetDataStore("Nexora_Criacoes_v46")
+local public=DS:GetOrderedDataStore("Nexora_Publicas_v46")
+local R={}
+function R.get(id)
+ if not U.validId(id) then error("Sala inválida.") end
+ local r=U.read(rooms,id)
+ if not r or r.estado~="ativa" then error("Sala removida ou ainda não confirmada.") end
+ if not S.get(r.sistema) then error("Sistema incompatível.") end
+ return r
+end
+function R.member(uid,r)
+ if uid==r.dono then return true end
+ local v=V.get(uid,r.id);return v and v.estado=="ativo" or false
+end
+function R.create(p,a)
+ if type(a)~="table" or type(a.nome)~="string" then error("Informe um nome.") end
+ local name=a.nome:match("^%s*(.-)%s*$")
+ if #name<1 or #name>80 or not utf8.len(name) or name:find("%c") then error("Nome deve conter de 1 a 80 bytes, sem controles.") end
+ if a.visibilidade~="Pública" and a.visibilidade~="Privada" then error("Escolha a visibilidade.") end
+ if type(a.capacidade)~="number" or a.capacidade%1~=0 or a.capacidade<1 or a.capacidade>C.MaxPlayers then error("Capacidade deve ser inteira, de 1 a 12.") end
+ if a.sistema~=C.SystemId or not S.element(a.sistema,a.elemento) then error("Selecione Ordem Paranormal 1 e seu elemento.") end
+ local fingerprint=U.hash(name..a.visibilidade..a.capacidade..a.sistema..a.elemento)
+ local id=U.id();local now=os.time()
+ local op=U.retry(function() return requests:UpdateAsync(tostring(p.UserId),function(old)
+  if old and ((old.fingerprint==fingerprint and old.nome==name and old.visibilidade==a.visibilidade and old.capacidade==a.capacidade and old.sistema==a.sistema and old.elemento==a.elemento and now-old.data<120) or old.status=="pendente") then return old end
+  return {id=id,fingerprint=fingerprint,data=now,status="pendente",nome=name,
+   visibilidade=a.visibilidade,capacidade=a.capacidade,sistema=a.sistema,elemento=a.elemento}
+ end) end)
+ id=op.id
+ local filtered=U.retry(function() return Text:FilterStringAsync(op.nome,p.UserId):GetNonChatStringForBroadcastAsync() end)
+ local r=U.retry(function() return rooms:UpdateAsync(id,function(old)
+  return old or {id=id,dono=p.UserId,donoNome=p.Name,nome=filtered,visibilidade=op.visibilidade,
+   capacidade=op.capacidade,sistema=op.sistema,elementoCriador=op.elemento,
+   schema=46,criada=op.data,atualizada=now,estado="criando",participantes=1,vinculados={[tostring(p.UserId)]=true},route=game:GetService("HttpService"):GenerateGUID(false)}
+ end) end)
+ if r.dono~=p.UserId then error("Criação não autorizada.") end
+ if not r.codigo then
+  local code,claimed
+  for attempt=1,6 do
+   code=U.id():sub(17,32):upper() -- 64 bits aleatorios; nunca e a rota reservada
+   claimed=U.retry(function() return codes:UpdateAsync(code,function(old) return old or id end) end)
+   if claimed==id then break end
+  end
+  if claimed~=id then error("Nao foi possivel reservar codigo unico. Tente novamente.") end
+  r=U.retry(function() return rooms:UpdateAsync(id,function(old) old.codigo=code;return old end) end)
+ end
+ V.link(p.UserId,id)
+ r=U.retry(function() return rooms:UpdateAsync(id,function(old) old.estado="ativa";return old end) end)
+ if r.visibilidade=="Pública" then U.retry(function() return public:SetAsync(id,r.criada) end) end
+ U.retry(function() return requests:UpdateAsync(tostring(p.UserId),function(old) if old and old.id==id then old.status="concluido" end;return old end) end)
+ return r
+end
+function R.code(code)
+ if type(code)~="string" then error("Código inválido.") end
+ code=code:gsub("%s",""):upper()
+ if #code~=16 or not code:match("^%x+$") then error("Código inválido.") end
+ local id=U.read(codes,code);if not id then error("Código inválido ou sala removida.") end
+ return R.get(id)
+end
+function R.card(r,online,uid)
+ return {id=r.id,nome=r.nome,sistema="Ordem Paranormal 1",dono=r.dono,donoNome=r.donoNome,
+  capacidade=r.capacidade,online=online,participantes=r.participantes,visibilidade=r.visibilidade,
+  codigo=uid==r.dono and r.codigo or nil}
+end
+function R.publicPage(pages)
+ if not pages then pages=U.retry(function() return public:GetSortedAsync(false,20) end)
+ elseif not pages.IsFinished then U.retry(function() return pages:AdvanceToNextPageAsync() end) end
+ local list={}
+ for _,v in ipairs(pages:GetCurrentPage()) do
+  local r=U.read(rooms,v.key)
+  -- Verificação final obrigatória: índice nunca é autoridade para visibilidade.
+  if r and r.estado=="ativa" and r.visibilidade=="Pública" and S.get(r.sistema) then list[#list+1]=r end
+ end
+ return list,pages
+end
+function R.confirm(uid,r)
+ local old=V.get(uid,r.id)
+ V.link(uid,r.id)
+ -- Set de participantes no registro durável evita dupla contagem em retry.
+ U.retry(function() return rooms:UpdateAsync(r.id,function(room)
+  if not room or room.estado~="ativa" then error("Sala removida.") end
+  room.vinculados=room.vinculados or {[tostring(room.dono)]=true}
+  if not room.vinculados[tostring(uid)] then room.vinculados[tostring(uid)]=true;room.participantes=(room.participantes or 1)+1 end
+  if #game:GetService("HttpService"):JSONEncode(room)>1000000 then error("Limite operacional de vínculos da sala.") end
+  return room
+ end) end)
+end
+function R.revoke(p,rid,uid)
+ local r=R.get(rid)
+ if r.dono~=p.UserId or type(uid)~="number" or uid==r.dono then error("Revogação não autorizada.") end
+ V.revoke(uid,rid);return true
+end
+return R

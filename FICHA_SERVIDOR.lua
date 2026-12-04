@@ -1,3 +1,8 @@
+-- Contexto validado antes de inicializar qualquer estado da mesa.
+local NexoraContexto=require(script.Parent:WaitForChild("SalaContexto"))
+local NexoraConfig=require(script.Parent:WaitForChild("NexoraConfig"))
+if game.PlaceId~=NexoraConfig.MesaPlaceId then return end
+NexoraContexto.wait()
 -- Nexora V4.2 - pacote completo
 --[[
 TIPO: Script
@@ -72,7 +77,7 @@ local DataStoreService = game:GetService("DataStoreService")
 local store = nil
 do
 	local ok, s = pcall(function()
-		return DataStoreService:GetDataStore("OrdemFichas_v2")
+		return NexoraContexto.store("fichas")
 	end)
 	if ok and s then
 		store = s
@@ -295,10 +300,12 @@ local function registrarIniciativa(alvo,f,res)
  divulgarTurnos()
 end
 turnoDados.OnServerInvoke=function(p)
+ if not NexoraContexto.authorize(p) then return {erro="Sala nao autorizada."} end
  if not p:GetAttribute("NexoraPapel") then return {erro="Escolha seu papel."} end
  return Regras.turnoSnapshot(estadoTurnos)
 end
 turnoControl.OnServerInvoke=function(p,acao,data)
+ if not NexoraContexto.authorize(p) then return {erro="Sala nao autorizada."} end
  if not mestre(p) then return {erro="Somente o Mestre controla turnos."} end
  if turnosCarregando then return {erro="Combates ainda carregando. Tente novamente."} end
  if type(data)~="table" then data={} end
@@ -446,6 +453,7 @@ local function aplicarMudanca(p, campo, valor)
 		if not CLASSES[valor] then return false end
 		f.classe = valor
 	elseif campo == "elemento" then
+  if valor~="" and not require(script.Parent.SistemasRegistro).element(NexoraContexto.room.sistema,valor) then return false end
 		if valor~="" and not ELEMENTOS[valor] then return false end
 		f.elemento = valor
 	elseif campo == "nex" then
@@ -566,10 +574,12 @@ do
   if dono and mestre(dono) then fichaAtualizada:FireClient(dono,dadosCliente(e),e.UserId) end
  end
  get.OnServerInvoke=function(p)
+ if not NexoraContexto.authorize(p) then return {erro="Sala nao autorizada."} end
   if not mestre(p) then return {erro="Apenas o Mestre pode acessar inimigos."} end
   return snapshot(p)
  end
  ctl.OnServerInvoke=function(p,acao,data)
+ if not NexoraContexto.authorize(p) then return {erro="Sala nao autorizada."} end
   if not mestre(p) then return {erro="Apenas o Mestre pode gerenciar inimigos."} end
   if type(data)~="table" then return {erro="Dados invalidos."} end
   local b=banco(p)
@@ -618,7 +628,7 @@ end
 --==============================================================
 local function prepararJogador(p)
  if ehInimigo(p) then return end
-	if p:GetAttribute("NexoraPapel")~="Player" or fichas[p] then return end
+	if not NexoraContexto.authorize(p) or fichas[p] then return end
 	fichas[p] = novaFicha()
  carregandoFichas[p]=true
  local fichaInicial=fichas[p]
@@ -664,7 +674,7 @@ end
 
 Players.PlayerAdded:Connect(function(p)
 	p:GetAttributeChangedSignal("NexoraPapel"):Connect(function()
-  if mestre(p) then if fichas[p] then salvarFicha(p,fichas[p]) end;fichas[p]=nil else prepararJogador(p) end
+  prepararJogador(p)
  end)
  prepararJogador(p)
 end)
@@ -679,7 +689,7 @@ Players.PlayerRemoving:Connect(function(p)
 end)
 
 for _, p in ipairs(Players:GetPlayers()) do
- p:GetAttributeChangedSignal("NexoraPapel"):Connect(function() if mestre(p) then if fichas[p] then salvarFicha(p,fichas[p]) end;fichas[p]=nil else prepararJogador(p) end end)
+ p:GetAttributeChangedSignal("NexoraPapel"):Connect(function() prepararJogador(p) end)
 	prepararJogador(p)
 end
 
@@ -687,6 +697,7 @@ end
 -- LEITURA
 --==============================================================
 listar.OnServerInvoke=function(p)
+ if not NexoraContexto.authorize(p) then return {erro="Sala nao autorizada."} end
  if not mestre(p) then return {} end
  local lista={}
  for _,pl in ipairs(Players:GetPlayers()) do
@@ -699,12 +710,13 @@ listar.OnServerInvoke=function(p)
  return lista
 end
 pedirFicha.OnServerInvoke=function(p,id)
+ if not NexoraContexto.authorize(p) then return {erro="Sala nao autorizada."} end
  local alvo=p
- if mestre(p) then
+ if mestre(p) and id~=p.UserId then
   alvo=resolverAlvo(p,id)
-  if not alvo or alvo:GetAttribute("NexoraPapel")~="Player" then observando[p]=nil; return nil end
+  if not alvo or (not ehInimigo(alvo) and not NexoraContexto.authorize(alvo)) then observando[p]=nil; return nil end
   observando[p]=alvo
- elseif p:GetAttribute("NexoraPapel")~="Player" or (id and id~=p.UserId) then return nil end
+ elseif not NexoraContexto.authorize(p) or (id and id~=p.UserId) then return nil end
  prepararJogador(alvo)
  return dadosCliente(alvo)
 end
@@ -712,11 +724,13 @@ end
 -- ESCRITA
 --==============================================================
 mudarFicha.OnServerEvent:Connect(function(p, campo, valor, id)
+ if not NexoraContexto.authorize(p) then return end
  local autor=p
- if mestre(p) then p=resolverAlvo(autor,id) end
- if not p or p:GetAttribute("NexoraPapel")~="Player" then return end
+ if mestre(p) and id~=p.UserId then p=resolverAlvo(autor,id) end
+ if not p or (not ehInimigo(p) and not NexoraContexto.authorize(p)) then return end
  if not mestre(autor) and id and id~=autor.UserId then return end
 	if type(campo) ~= "string" or campo=="combate" or carregandoFichas[p] then return end
+ if campo=="elemento" and valor~="" and not require(script.Parent.SistemasRegistro).element(NexoraContexto.room.sistema,valor) then return end
 	local ok, err = pcall(function()
 		if aplicarMudanca(p, campo, valor) then
 			enviarPara(p)   -- so o dono da ficha recebe o eco
@@ -731,10 +745,11 @@ end)
 local confirmarSave=garantir("ConfirmarSalvarFicha","RemoteFunction")
 local ultimoSave={}
 confirmarSave.OnServerInvoke=function(autor,id,campos)
+ if not NexoraContexto.authorize(autor) then return {erro="Sala nao autorizada."} end
  local alvo=autor
- if mestre(autor) then alvo=resolverAlvo(autor,id)
+ if mestre(autor) and id~=autor.UserId then alvo=resolverAlvo(autor,id)
  elseif id and id~=autor.UserId then return {erro="Ficha nao autorizada."} end
- if not alvo or alvo:GetAttribute("NexoraPapel")~="Player" or not fichas[alvo] then return {erro="Ficha indisponivel."} end
+ if not alvo or (not ehInimigo(alvo) and not NexoraContexto.authorize(alvo)) or not fichas[alvo] then return {erro="Ficha indisponivel."} end
  if carregandoFichas[alvo] or erroLeituraFichas[alvo] then return {erro="Leitura incompleta/falhou; dados antigos preservados."} end
  if ehInimigo(alvo) then
   local bank=bancosInimigos[tostring(alvo.dono)]
@@ -760,12 +775,13 @@ Players.PlayerRemoving:Connect(function(p) ultimoSave[p]=nil;saveAgendado[p]=nil
 do
  local ultima={}
  testePericia.OnServerInvoke=function(autor,nome,id)
+ if not NexoraContexto.authorize(autor) then return {erro="Sala nao autorizada."} end
   if type(nome)~="string" then return {erro="Perícia inválida."} end
   if nome=="Iniciativa" and turnosCarregando then return {erro="Combates ainda carregando. Tente novamente."} end
   local alvo=autor
-  if mestre(autor) then alvo=resolverAlvo(autor,id)
+  if mestre(autor) and id~=autor.UserId then alvo=resolverAlvo(autor,id)
   elseif id and id~=autor.UserId then return {erro="Ficha não autorizada."} end
-  if not alvo or alvo:GetAttribute("NexoraPapel")~="Player" then return {erro="Ficha indisponível."} end
+  if not alvo or (not ehInimigo(alvo) and not NexoraContexto.authorize(alvo)) then return {erro="Ficha indisponível."} end
   local now=os.clock()
   if ultima[autor] and now-ultima[autor]<.2 then return {erro="Aguarde antes de rolar novamente."} end
   prepararJogador(alvo)
@@ -789,12 +805,13 @@ do
  local ultima={}
  local function alvoAutorizado(autor,id)
   local alvo=autor
-  if mestre(autor) then alvo=resolverAlvo(autor,id)
+  if mestre(autor) and id~=autor.UserId then alvo=resolverAlvo(autor,id)
   elseif id and id~=autor.UserId then return nil end
-  if not alvo or alvo:GetAttribute("NexoraPapel")~="Player" then return nil end
+  if not alvo or (not ehInimigo(alvo) and not NexoraContexto.authorize(alvo)) then return nil end
   prepararJogador(alvo);return alvo
  end
  combateControl.OnServerInvoke=function(autor,acao,data,id)
+ if not NexoraContexto.authorize(autor) then return {erro="Sala nao autorizada."} end
   local alvo=alvoAutorizado(autor,id)
   if not alvo or type(data)~="table" then return {erro="Ficha nao autorizada."} end
   local f=fichas[alvo];if carregandoFichas[alvo] then return {erro="A ficha esta carregando."} end;if not f then return {erro="Ficha indisponivel."} end
@@ -879,6 +896,7 @@ do
   enviarPara(alvo);agendarSalvar(alvo);return {itens=f.combate}
  end
  rolarCombate.OnServerInvoke=function(autor,acao,data,id)
+ if not NexoraContexto.authorize(autor) then return {erro="Sala nao autorizada."} end
   local alvo=alvoAutorizado(autor,id)
   if not alvo then return {erro="Ficha nao autorizada."} end
   local now=os.clock()
@@ -926,9 +944,10 @@ end
 --==============================================================
 -- O botao so LIGA a intencao. Quem manda o estado e o servidor.
 eventoIntencao.OnServerEvent:Connect(function(p, querLigar, id)
+ if not NexoraContexto.authorize(p) then return end
  local autor=p
- if mestre(p) then p=resolverAlvo(autor,id) end
- if not p or p:GetAttribute("NexoraPapel")~="Player" or carregandoFichas[p] then return end
+ if mestre(p) and id~=p.UserId then p=resolverAlvo(autor,id) end
+ if not p or (not ehInimigo(p) and not NexoraContexto.authorize(p)) or carregandoFichas[p] then return end
  if not mestre(autor) and id and id~=autor.UserId then return end
 	if not fichas[p] then fichas[p] = novaFicha() end
 	local f = fichas[p]
