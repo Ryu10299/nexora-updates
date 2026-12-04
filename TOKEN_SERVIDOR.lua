@@ -1,4 +1,4 @@
--- Nexora V4.1 - pacote completo
+-- Nexora V4.2 - pacote completo
 --[[
 TIPO: Script
 ONDE: ServerScriptService
@@ -145,7 +145,7 @@ local function normalizar(id)
 	return "rbxassetid://" .. num
 end
 
--- Catalogo V4.1: definicoes independentes das pecas colocadas no mapa.
+-- Catalogo V4.2: definicoes independentes das pecas colocadas no mapa.
 local function encontrarToken(p, id)
  if type(id)~="string" then return nil end
  for _,t in ipairs(boardDe(p).tokens) do if t.id==id then return t end end
@@ -518,7 +518,7 @@ local function reconstruir(it,semColisao)
  	local w = tonumber(it.w) or PECA_W
  	local h = tonumber(it.h) or PECA_H
  	local m=montar(tipo, it.v or "", pos, w, h, it.r == true, it.l == true, tonumber(it.d) or 0)
-   m:SetAttribute("CenaSemColisao",semColisao==true or it.semColisao==true)
+   m:SetAttribute("CenaSemColisao",false)
    m:SetAttribute("MovimentoLivre",it.livre==true);m:SetAttribute("Colisao",not semColisao and it.colisao==true);m:SetAttribute("Travado",it.travado==true)
    if it.profundidade then m:SetAttribute("D",tonumber(it.profundidade)) end
    m:SetAttribute("Invertido",it.invertido==true)
@@ -1243,13 +1243,12 @@ local function carregarCena(itens,restaurar)
   limparPecas();task.wait(.25)
   for i=1,total,6 do
    for j=i,math.min(i+5,total) do
-    local m=reconstruir(itens[j],not restaurar)
-    if m then if not restaurar then m:SetAttribute("Colisao",false) end;m:SetAttribute("Entrando",true);feitos=feitos+1 else falhas=falhas+1;error("Não foi possível reconstruir o objeto "..tostring(j).." da cena") end
+    local m=reconstruir(itens[j],false)
+    if m then m:SetAttribute("Entrando",true);feitos=feitos+1 else falhas=falhas+1;error("Não foi possível reconstruir o objeto "..tostring(j).." da cena") end
    end
    mapasAviso:FireAllClients({tipo="progresso",atual=feitos,total=total})
    task.wait(.12)
   end
-  for _,m in ipairs(pecasFolder:GetChildren()) do if m:IsA("Model") and not restaurar then m:SetAttribute("Colisao",false) end end
   task.delay(5,function() for _,m in ipairs(pecasFolder:GetChildren()) do if m:IsA("Model") then m:SetAttribute("Entrando",false) end end end)
  end)
  carregandoCena=false
@@ -1281,7 +1280,7 @@ end)
 carregar()
 cenasProntas=true
 
-remotes:SetAttribute("NexoraTokenVersao","4.1")
+remotes:SetAttribute("NexoraTokenVersao","4.2")
 print("[OrdemP] TokenServer pronto (" .. #pecasFolder:GetChildren() .. " pecas no mapa)")
 if not temStore then
 	print("[OrdemP] TokenServer: ligue Enable Studio Access to API Services pra salvar")

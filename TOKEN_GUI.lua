@@ -1,4 +1,4 @@
--- Nexora V4.1 - pacote completo
+-- Nexora V4.2 - pacote completo
 --[[
 TIPO: LocalScript
 ONDE: StarterPlayer > StarterPlayerScripts
@@ -385,7 +385,7 @@ criar("UIStroke", { Color = COR.ciano, Thickness = 2, Transparency = 0.25 }, btn
 local btnCam=criar("TextButton",{Name="BotaoCam",AnchorPoint=Vector2.new(1,0),Text="Cam",Size=UDim2.fromOffset(54,54),BackgroundColor3=COR.painel,TextColor3=COR.branco,TextSize=13,Font=Enum.Font.GothamBold,BorderSizePixel=0,ZIndex=10,Visible=false},gui)
 canto(8,btnCam);criar("UIStroke",{Color=COR.ciano,Thickness=2,Transparency=.25},btnCam)
 btnCam.Activated:Connect(function()
- if _G.Nexora_CamClique then _G.Nexora_CamClique() else warn("[Nexora] Instale CamGui e CamServer da V4.1.") end
+ if _G.Nexora_CamClique then _G.Nexora_CamClique() else warn("[Nexora] Instale CamGui e CamServer da V4.2.") end
 end)
 local tituloOpcoes=criar("TextLabel",{Name="TituloOpcoes",Text="Opções",BackgroundTransparency=1,TextColor3=COR.branco,TextSize=12,Font=Enum.Font.GothamMedium,TextXAlignment=Enum.TextXAlignment.Left},painel)
 local function ajustarTamanhos()
@@ -961,6 +961,7 @@ end
 
 -- Estado visivel ao dono/Mestre: vermelho oculto, verde revelado, azul ocupado.
 local function criarBolinha(m)
+ if m:GetAttribute("Tipo")=="obj" then return nil end
 	local b = criar("Part", {
 		Name = "Bolinha_" .. m.Name,
 		Size = Vector3.new(0.42, 0.42, 0.42),
@@ -1062,7 +1063,7 @@ local function criarVisual(m)
   v.hit=criar("Part",{Name="HitModel_"..m.Name,Size=ok and size or Vector3.new(2,2,2),Anchored=true,CanCollide=false,CanTouch=false,CanQuery=true,Transparency=1},pastaVisual)
   donoDoVisual[v.hit]=m; table.insert(v.partes,v.hit)
 		v.nome = m.Name
-		if m:GetAttribute("Pista")~=true then v.bola = criarBolinha(m) end
+		-- Modelos e pistas nao recebem bolinha; apenas tokens de imagem.
 		anexarLuz(v)
   prepararEntrada(m,v)
 		visuais[m] = v
@@ -1338,7 +1339,7 @@ local function terminarArrasto(enviar)
 	end
 end
 
--- V4.1: plano estavel da V4.1, limite por gesto e clique sem deslocamento.
+-- V4.2: plano estavel da V4.2, limite por gesto e clique sem deslocamento.
 local LIMITE_ARRASTO=30 -- studs a partir do inicio; Alt remove somente este limite
 local function iniciarArrasto(m,x,y,pontoPego)
  local cam=workspace.CurrentCamera
@@ -1448,7 +1449,7 @@ end)
 --==============================================================
 -- CLIQUE NO MAPA
 --==============================================================
--- V4.1: touchpad exclusivo de pecas; o dedo nao precisa acompanhar a hitbox.
+-- V4.2: touchpad exclusivo de pecas; o dedo nao precisa acompanhar a hitbox.
 local function celularReal() return UIS.TouchEnabled==true and (UIS.KeyboardEnabled~=true or entradaTouch()) end
 local pad=criar("Frame",{Name="ControlePecaTouch",AnchorPoint=Vector2.new(0,.5),Position=UDim2.new(0,12,.5,0),Size=UDim2.fromOffset(178,216),BackgroundColor3=COR.painel,Visible=false,ZIndex=70},gui);canto(10,pad)
 criar("TextLabel",{Position=UDim2.fromOffset(8,4),Size=UDim2.new(1,-16,0,24),Text="Mover seleção",TextColor3=COR.ciano,TextSize=13,BackgroundTransparency=1,ZIndex=71},pad)
@@ -1673,7 +1674,7 @@ task.spawn(function()
 	end
 end)
 
--- V4.1: 1/2 escolhem aparencia, T inverte, Z gira 180 e F alterna luz.
+-- V4.2: 1/2 escolhem aparencia, T inverte, Z gira 180 e F alterna luz.
 
 --==============================================================
 -- BOTOES DO BOARD
@@ -2235,7 +2236,7 @@ do
   local box=criar("Frame",{AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Size=UDim2.new(1,-24,1,-32),BackgroundColor3=COR.fundo,BorderSizePixel=0,ZIndex=111},guideOverlay)
   criar("UISizeConstraint",{MaxSize=Vector2.new(520,560)},box);canto(12,box)
   criar("UIStroke",{Color=COR.ciano,Thickness=1.5},box)
-  criar("TextLabel",{Position=UDim2.fromOffset(14,8),Size=UDim2.new(1,-60,0,48),Text="Nexora Tabletop\nGuide • Versao 4.1",TextXAlignment=Enum.TextXAlignment.Left,BackgroundTransparency=1,TextColor3=COR.ciano,TextSize=17,Font=Enum.Font.GothamBold,ZIndex=112},box)
+  criar("TextLabel",{Position=UDim2.fromOffset(14,8),Size=UDim2.new(1,-60,0,48),Text="Nexora Tabletop\nGuide • Versao 4.2",TextXAlignment=Enum.TextXAlignment.Left,BackgroundTransparency=1,TextColor3=COR.ciano,TextSize=17,Font=Enum.Font.GothamBold,ZIndex=112},box)
   local x=criar("TextButton",{Position=UDim2.new(1,-38,0,10),Size=UDim2.fromOffset(28,28),Text="X",BackgroundColor3=COR.card,TextColor3=COR.branco,ZIndex=112},box)
   x.Activated:Connect(function() guideOverlay:Destroy();guideOverlay=nil end)
   local sc=criar("ScrollingFrame",{Position=UDim2.fromOffset(14,65),Size=UDim2.new(1,-28,1,-79),BackgroundTransparency=1,BorderSizePixel=0,AutomaticCanvasSize=Enum.AutomaticSize.Y,CanvasSize=UDim2.fromOffset(0,0),ScrollBarThickness=4,ZIndex=112},box)
@@ -2265,7 +2266,7 @@ do
    {"PER — Testes de pericia","Clique no nome da pericia para rolar os d20 do atributo. O maior dado + bonus forma o teste. T marca treinamento nas pericias restritas."},
    {"Historico / critico","A direita da ficha ficam os ultimos 10 testes daquele Player. Todos os d20 que tiram 20 aparecem em vermelho neon."},
    {"Defesa / Esquiva","Na aba Atributos, cada linha soma seus tres campos. Resistencias e Deslocamento ficam abaixo."},
-   {"Map — Mapas","Mestre: cenas em pastas por usuario. Salvar grava a cena na pasta selecionada; Apagar limpa somente a cena atual. A seta expande o conteudo; clicar no nome pede confirmacao para carregar sem colisao."},
+   {"Map — Mapas","Mestre: cenas em pastas por usuario. Salvar grava a cena na pasta selecionada; Apagar limpa somente a cena atual. A seta expande o conteudo; clicar no nome pede confirmacao para carregar com as colisoes salvas. Template e spawn permanecem solidos."},
    {"Ini — Inimigos","Mestre: fichas de inimigos em pastas coloridas com 12 cores. Clique na ficha para editar; tres pontinhos renomeiam, mudam de pasta ou excluem."},
    {"Tkn / Fic / Clima","Tkn abre o board. Fic abre a ficha; Mestre acessa fichas dos Players. Clima fica disponivel ao Mestre."},
    {"Movimento e salvamento","Clique seleciona sem mover. Arrasto limitado a 30 studs por gesto; segure ALT para mover sem limite de distancia. Colisao ON continua bloqueando o percurso. Persistencia requer DataStore ativo."},

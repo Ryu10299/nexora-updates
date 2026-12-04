@@ -1,4 +1,4 @@
--- Nexora V4.1 - pacote completo
+-- Nexora V4.2 - pacote completo
 --[[
 TIPO: LocalScript
 ONDE: StarterPlayer > StarterPlayerScripts

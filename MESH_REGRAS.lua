@@ -1,4 +1,4 @@
--- Nexora V4.1 | ModuleScript MeshRegras em ServerScriptService
+-- Nexora V4.2 | ModuleScript MeshRegras em ServerScriptService
 -- Conversao em copias; nao modifica nem remove Unions do Workspace.
 local M={}
 local Asset=game:GetService("AssetService")
@@ -57,7 +57,7 @@ local function editableData(part)
   return d
  end)
  if edit then edit:Destroy() end
- if not ok then error("Nao foi possivel guardar a geometria da malha: "..tostring(res)) end
+ if not ok then error("Nao foi possivel guardar a geometria de '"..tostring(part.Name).."'. Unions sem asset de origem exigem leitura da malha gerada, que pode ser recusada pelo Roblox. Importe/publice um modelo com essa Union, ou use MeshPart publicado. Detalhe: "..tostring(res)) end
  return res
 end
 function M.convertUnion(o)
@@ -78,6 +78,8 @@ function M.convertUnion(o)
 end
 function M.capture(o)
  if o:IsA("PartOperation") then
+  local source=sourceRef(o)
+  if source then return {source=source,sourceUnion=true,class=o.ClassName} end
   local mesh=M.convertUnion(o)
   local ok,data=pcall(function() return {inline=editableData(mesh),converted=true} end)
   mesh:Destroy()
@@ -97,7 +99,7 @@ function M.capture(o)
  if ref then return {source=ref} end
  return {inline=editableData(o)}
 end
-local function loadReference(ref)
+local function loadReference(ref,expected)
  local pack=assetCache[ref.asset];local ok=pack~=nil
  if not pack then ok,pack=pcall(function() return Asset:LoadAssetAsync(ref.asset) end) end
  if not ok or not pack then ok,pack=pcall(function() return game:GetService("InsertService"):LoadAsset(ref.asset) end) end
@@ -115,7 +117,8 @@ local function loadReference(ref)
   if not nextObject then error("Referencia de malha mudou no asset "..tostring(ref.asset)) end
   found=nextObject
  end
- if not found:IsA("MeshPart") then error("Referencia nao e MeshPart") end
+ if not found:IsA("MeshPart") and not found:IsA("PartOperation") then error("Referencia nao e MeshPart/Union") end
+ if expected and found.ClassName~=expected then error("Classe da referencia mudou no asset "..tostring(ref.asset)) end
  local clone=found:Clone()
  if not clone then error("MeshPart nao clonavel") end
  for _,c in ipairs(clone:GetChildren()) do c:Destroy() end -- os filhos sao reconstruidos pelos nodes
@@ -148,10 +151,11 @@ local function buildInline(d)
 end
 function M.build(ref,legacyUri)
  ref=ref or {uri=legacyUri}
+ if ref.sourceUnion then return loadReference(ref.source,ref.class) end
  if ref.inline then local part=buildInline(ref.inline);part:SetAttribute("NexoraMeshInline",true);return part end
  -- A referencia ao modelo conserva propriedades de malha que nao sao gravaveis em runtime.
  if ref.source then
-  local ok,part=pcall(loadReference,ref.source)
+  local ok,part=pcall(loadReference,ref.source,"MeshPart")
   if ok then return part end
   if not published(ref.uri) then error(part) end
  end

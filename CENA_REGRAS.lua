@@ -1,9 +1,11 @@
--- Nexora V4.1 | ModuleScript em ServerScriptService: CenaRegras
+-- Nexora V4.2 | ModuleScript em ServerScriptService: CenaRegras
 -- Serializacao sem scripts; luzes e referencias internas preservadas.
 local Mesh=require(script.Parent:WaitForChild("MeshRegras"))
+local Base=require(script.Parent:WaitForChild("MapaBase"))
 local R={}
 local COMMON={"Archivable"}
 local GROUPS={
+ {"PartOperation",{"UsePartColor","SmoothingAngle"}},
  {"Model",{"PrimaryPart"}},
  {"BasePart",{"CFrame","PivotOffset","Size","Color","Material","MaterialVariant","Transparency","Reflectance","Anchored","CanCollide","CanTouch","CanQuery","CastShadow","CollisionGroup"}},
  {"Part",{"Shape","TopSurface","BottomSurface","LeftSurface","RightSurface","FrontSurface","BackSurface"}},
@@ -73,7 +75,7 @@ local function decode(x,objects)
  if x.k=="ref" then return objects[v] end
  return nil
 end
-local function skip(o) return o:IsA("LuaSourceContainer") or o:IsA("Camera") or o:IsA("Terrain") or o:IsA("PackageLink") end
+local function skip(o) return Base.contains(o) or o:IsA("LuaSourceContainer") or o:IsA("Camera") or o:IsA("Terrain") or o:IsA("PackageLink") end
 function R.capture(roots)
  local ids={};local list={};local top={}
  local function visit(o,parent)
@@ -87,7 +89,7 @@ function R.capture(roots)
  for i,node in ipairs(list) do
   local o=top[i]
   if o:IsA("MeshPart") or o:IsA("PartOperation") then
-   node.mesh=Mesh.capture(o);node.class="MeshPart"
+   node.mesh=Mesh.capture(o);node.class=node.mesh.sourceUnion and o.ClassName or "MeshPart"
   end
   local names={};for _,n in ipairs(COMMON) do names[n]=true end
   for _,g in ipairs(GROUPS) do if o:IsA(g[1]) then for _,n in ipairs(g[2]) do names[n]=true end end end
@@ -98,12 +100,30 @@ function R.capture(roots)
 end
 function R.build(nodes)
  if type(nodes)~="table" or #nodes>6000 then error("Geometria de cena invalida") end
+ -- Remove bases/spawns presentes em snapshots antigos e remapeia referencias.
+ local index={};local excluded={};local filtered={}
+ for i,node in ipairs(nodes) do
+  if type(node)~="table" or type(node.name)~="string" or type(node.class)~="string" then error("Objeto de cena invalido") end
+  if node.parent and (type(node.parent)~="number" or node.parent<1 or node.parent>=i or node.parent%1~=0) then error("Hierarquia invalida") end
+  excluded[i]=Base.snapshotMarked(node) or (node.parent and excluded[node.parent]) or false
+  if not excluded[i] then index[i]=#filtered+1;filtered[#filtered+1]=node end
+ end
+ local function remap(value)
+  if type(value)~="table" then return value end
+  if value.k=="ref" then return index[value.v] and {k="ref",v=index[value.v]} or nil end
+  local copy={};for k,v in pairs(value) do copy[k]=remap(v) end;return copy
+ end
+ local kept={}
+ for i,node in ipairs(filtered) do
+  local copy=remap(node);copy.parent=node.parent and index[node.parent] or nil;copy.id=i;kept[i]=copy
+ end
+ nodes=kept
  local objects={};local roots={}
  local ok,err=pcall(function()
   for i,node in ipairs(nodes) do
    if type(node)~="table" or type(node.class)~="string" or type(node.name)~="string" then error("Objeto de cena invalido") end
    local o
-   if node.class=="MeshPart" then
+   if node.class=="MeshPart" or (node.mesh and node.mesh.sourceUnion) then
     o=Mesh.build(node.mesh,(node.props or {}).MeshId)
    elseif node.class=="SurfaceAppearance" then
     local maps={}
@@ -135,7 +155,7 @@ function R.build(nodes)
     end
    end
    for name,value in pairs(node.attrs or {}) do o:SetAttribute(name,decode(value,objects)) end
-   if o:IsA("BasePart") then o.Anchored=true;o.CanCollide=false;o.CanTouch=false end
+   if o:IsA("BasePart") then o.Anchored=true;o.CanCollide=(node.props or {}).CanCollide==true;o.CanTouch=(node.props or {}).CanTouch==true end
   end
  end)
  if not ok then for _,o in pairs(objects) do pcall(function() o:Destroy() end) end;error(err) end

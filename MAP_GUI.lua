@@ -1,4 +1,4 @@
--- Nexora V4.1 | LocalScript MapGui em StarterPlayerScripts
+-- Nexora V4.2 | LocalScript MapGui em StarterPlayerScripts
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local UIS=game:GetService("UserInputService")
@@ -8,7 +8,7 @@ local rem=RS:WaitForChild("OrdemRemotes",25)
 local get=rem and rem:WaitForChild("MapasDados",15)
 local control=rem and rem:WaitForChild("MapasControl",15)
 local events=rem and rem:WaitForChild("MapasAviso",15)
-if not get or not control or not events then warn("[Nexora] Instale MapServer e CenaRegras V4.1.");return end
+if not get or not control or not events then warn("[Nexora] Instale MapServer e CenaRegras V4.2.");return end
 local C={bg=Color3.fromRGB(8,11,22),card=Color3.fromRGB(23,33,58),white=Color3.fromRGB(232,240,255),cyan=Color3.fromRGB(110,170,195),red=Color3.fromRGB(210,75,90)}
 local function make(cl,props,parent) local o=Instance.new(cl);for k,v in pairs(props or {}) do o[k]=v end;o.Parent=parent;return o end
 local function round(o) make("UICorner",{CornerRadius=UDim.new(0,8)},o) end
@@ -64,15 +64,17 @@ invoke=function(action,arg)
   if d.criado then selected=d.criado end
   if action=="salvar" and selected then expanded[selected]=true end
   render()
-  status.Text=action=="salvar" and "Cena salva na nuvem." or action=="carregar" and "Cena carregada — sem colisão." or action=="apagarCena" and "Cena atual apagada; pastas salvas preservadas." or "Pronto."
+  status.Text=action=="salvar" and "Cena salva na nuvem." or action=="carregar" and "Cena carregada — colisões preservadas." or action=="apagarCena" and "Cena atual apagada; pastas salvas preservadas." or "Pronto."
  end)
 end
 local function folderClick(f)
  selected=f.id;render()
+ if not f.salva then status.Text="Pasta selecionada. Use Salvar para guardar a cena atual.";return end
  confirm("Carregar mapa","Carregar “"..f.nome.."”? A cena atual será substituída. Salve antes se quiser preservá-la.",function() invoke("carregar",{id=f.id}) end)
 end
 render=function()
  for _,o in ipairs(list:GetChildren()) do if o:IsA("GuiObject") then o:Destroy() end end
+ if selected then local exists=false;for _,f in ipairs(data.pastas or {}) do if f.id==selected then exists=true;break end end;if not exists then selected=nil end end
  local query=search.Text:lower();local byId={};local children={}
  for _,f in ipairs(data.pastas or {}) do byId[f.id]=f;local parent=f.parent or "root";children[parent]=children[parent] or {};table.insert(children[parent],f) end
  for _,c in pairs(children) do table.sort(c,function(a,b) return a.nome:lower()<b.nome:lower() end) end
@@ -94,9 +96,10 @@ render=function()
   for _,f in ipairs(children[parent] or {}) do if not visited[f.id] and matches(f) then
    visited[f.id]=true
    local entry=f;local line,indent=row("PastaCena_"..f.id,depth)
+   if selected==f.id then make("UIStroke",{Color=C.cyan,Thickness=1,Transparency=.3},line) end
    local arrow=button(line,"SetaCena_"..f.id,expanded[f.id] and "v" or ">",UDim2.fromOffset(indent,0),UDim2.fromOffset(40,40),function() expanded[entry.id]=not expanded[entry.id];render() end)
    local name=button(line,"NomeCena_"..f.id,f.nome..(f.salva and "  • salva" or ""),UDim2.fromOffset(indent+42,0),UDim2.new(1,-indent-44,0,40),function() folderClick(entry) end)
-   name.TextXAlignment=Enum.TextXAlignment.Left;name.BackgroundColor3=selected==f.id and Color3.fromRGB(34,67,92) or C.card
+   name.TextXAlignment=Enum.TextXAlignment.Left;name.TextTruncate=Enum.TextTruncate.AtEnd;name.TextWrapped=false;name.BackgroundColor3=selected==f.id and Color3.fromRGB(34,67,92) or C.card
    if expanded[f.id] or query~="" then
     if f.salva then
      local scene,off=row("CenaSalva_"..f.id,depth+1)

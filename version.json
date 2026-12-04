@@ -1,9 +1,9 @@
 {
   "product": "Nexora Tabletop",
-  "version": "4.1.0",
+  "version": "4.2.0",
   "channel": "stable",
   "minimum_installer_version": "1.0.0",
-  "release_notes": "V4.1: Map compacto, referências de MeshParts, conversão CSG em cópias com geometria persistente, pasta expandida após salvar e erros centrais.",
+  "release_notes": "V4.2: colisoes preservadas, template/spawn permanentes, Unions importadas por referencia do modelo, bolinha apenas em tokens e Map refinado.",
   "files": [
     {
       "name": "CAM_GUI",
@@ -135,6 +135,13 @@
       "name": "MESH_REGRAS",
       "path": "MESH_REGRAS.lua",
       "instance_name": "MeshRegras",
+      "type": "ModuleScript",
+      "target": "ServerScriptService"
+    },
+    {
+      "name": "MAPA_BASE",
+      "path": "MAPA_BASE.lua",
+      "instance_name": "MapaBase",
       "type": "ModuleScript",
       "target": "ServerScriptService"
     }
