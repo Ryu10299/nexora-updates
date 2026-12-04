@@ -1,7 +1,7 @@
 -- Nexora V4.7 | evolução integrada da V4.2
 return {
- LobbyPlaceId=0, -- CONFIGURAR: place inicial da mesma experiência; diferente da MesaPlaceId
- MesaPlaceId=0, -- CONFIGURAR: place de mesa da mesma experiência; diferente da LobbyPlaceId
+ LobbyPlaceId=123377535533580, -- CONFIGURAR: place inicial da mesma experiência; diferente da MesaPlaceId
+ MesaPlaceId=97323300672211, -- CONFIGURAR: place de mesa da mesma experiência; diferente da LobbyPlaceId
  SystemId="ordem_paranormal_1", MaxPlayers=12,
  LeaseSeconds=90, HeartbeatSeconds=20, SeatSeconds=120, PresenceSeconds=75,
  ChunkBytes=1500000, MaxBlockEncoded=3500000, MaxSceneBytes=24000000,
