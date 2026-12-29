@@ -6,7 +6,7 @@ while not NexoraRS:GetAttribute("NexoraPlace") and os.clock()-NexoraStart<30 do 
 if NexoraRS:GetAttribute("NexoraPlace")~="mesa" then return end
 while not NexoraPlayer:GetAttribute("NexoraSalaPronta") and os.clock()-NexoraStart<180 do task.wait(.1) end
 if not NexoraPlayer:GetAttribute("NexoraSalaPronta") then return end
--- Nexora V4.2 - pacote completo
+-- Nexora V1 Oficial 5.0.0 - pacote completo
 --[[
 TIPO: LocalScript
 ONDE: StarterPlayer > StarterPlayerScripts
@@ -37,19 +37,19 @@ end
 -- CORES
 --==============================================================
 local COR = {
-	fundo = Color3.fromRGB(8, 11, 22),
-	painel = Color3.fromRGB(13, 19, 34),
-	card = Color3.fromRGB(18, 26, 46),
-	card2 = Color3.fromRGB(23, 33, 58),
-	borda = Color3.fromRGB(42, 62, 104),
-	ciano = Color3.fromRGB(0, 224, 255),
-	roxo = Color3.fromRGB(148, 92, 255),
-	branco = Color3.fromRGB(232, 240, 255),
-	fraco = Color3.fromRGB(140, 160, 196),
-	ok = Color3.fromRGB(60, 230, 150),
-	ruim = Color3.fromRGB(255, 84, 112),
+	fundo = Color3.fromRGB(9,8,16),
+	painel = Color3.fromRGB(17,15,30),
+	card = Color3.fromRGB(25,22,44),
+	card2 = Color3.fromRGB(33,29,58),
+	borda = Color3.fromRGB(66,54,112),
+	ciano = Color3.fromRGB(178,120,255),
+	roxo = Color3.fromRGB(245,190,95),
+	branco = Color3.fromRGB(240,236,255),
+	fraco = Color3.fromRGB(160,150,196),
+	ok = Color3.fromRGB(80,225,170),
+	ruim = Color3.fromRGB(255,96,120),
 	bolinha = Color3.fromRGB(14, 112, 56),   -- preta/verde do token revelado
-	luz = Color3.fromRGB(205, 235, 255),     -- cone de luz
+	luz = Color3.fromRGB(225,205,255),     -- cone de luz
 }
 
 local function criar(classe,props,pai)
@@ -203,6 +203,7 @@ local modo = nil            -- nil | "revelar" | "apagar" | "redim" | "luz"
 local selecionarRemote = remotes:WaitForChild("SelecionarToken",25)
 if not selecionarRemote then warn("[OrdemP] TokenGui: falta SelecionarToken. Atualize TokenServer.");return end
 local selecionada = nil
+local copiaToken = nil -- Ctrl+C guarda o token; Ctrl+V pede a copia ao servidor
 local function selecionarToken(m)
  local ok,livre=pcall(function() return selecionarRemote:InvokeServer(m) end)
  if ok and livre then selecionada=m; return true end
@@ -1423,8 +1424,8 @@ local touchGui=criar("ScreenGui",{Name="NexoraTokenTouchGui",ResetOnSpawn=false,
 local touchBar=criar("Frame",{Name="ControlesTokenMobile",AnchorPoint=Vector2.new(.5,0),Position=UDim2.new(.5,0,0,12),Size=UDim2.fromOffset(234,44),BackgroundColor3=COR.painel,BorderSizePixel=0,Visible=false,ZIndex=80},touchGui)
 canto(9,touchBar)
 local touchBtns={}
-for i,item in ipairs({{"1","aparencia",1,42},{"2","aparencia",2,42},{"F","luz",nil,42},{"Z","turn",nil,42},{"T","inverter",nil,42}}) do
- local x=({4,50,96,142,188})[i]
+for i,item in ipairs({{"1","aparencia",1,42},{"2","aparencia",2,42},{"F","luz",nil,42},{"Z","turn",nil,42},{"T","inverter",nil,42},{"D","deitar",nil,42}}) do
+ local x=({4,50,96,142,188,234})[i]
  local btn=criar("TextButton",{Name="Mobile_"..item[1],Text=item[1],Position=UDim2.fromOffset(x,4),Size=UDim2.fromOffset(item[4],36),BackgroundColor3=COR.card,TextColor3=COR.branco,TextSize=15,Font=Enum.Font.GothamBold,BorderSizePixel=0,ZIndex=81},touchBar);canto(6,btn)
  btn.Activated:Connect(function()
   local m=selecionada
@@ -1444,14 +1445,15 @@ RunService.RenderStepped:Connect(function()
  touchBar.Position=UDim2.new(.5,0,0,math.max(12,inset.Y+8))
  local sc=touchBar:FindFirstChildOfClass("UIScale")
  if not sc then sc=criar("UIScale",{Scale=1},touchBar) end
- sc.Scale=math.min(1,math.max(.1,(vp.X-24)/234))
+ sc.Scale=math.min(1,math.max(.1,(vp.X-24)/280))
  if selected then
   local image=m:GetAttribute("Tipo")=="img"
-  for _,n in ipairs({"1","2","T"}) do touchBtns[n].Visible=image end
+  for _,n in ipairs({"1","2","T","D"}) do touchBtns[n].Visible=image end
   touchBtns["1"].BackgroundColor3=m:GetAttribute("Aparencia")==1 and COR.roxo or COR.card
   touchBtns["2"].BackgroundColor3=m:GetAttribute("Aparencia")==2 and COR.roxo or COR.card
   touchBtns["F"].BackgroundColor3=m:GetAttribute("Luz")==true and COR.roxo or COR.card
   touchBtns["T"].BackgroundColor3=m:GetAttribute("Invertido")==true and COR.roxo or COR.card
+  touchBtns["D"].BackgroundColor3=m:GetAttribute("Deitado")==true and COR.roxo or COR.card
  end
 end)
 
@@ -1528,12 +1530,24 @@ UIS.InputBegan:Connect(function(input, processado)
  if tipo==Enum.UserInputType.Keyboard then
   if processado or guideOverlay or formulario or UIS:GetFocusedTextBox() then return end
   local m=selecionada
+  local ctrl=UIS:IsKeyDown(Enum.KeyCode.LeftControl) or UIS:IsKeyDown(Enum.KeyCode.RightControl)
+  if ctrl and input.KeyCode==Enum.KeyCode.C then
+   if m and m.Parent and m:GetAttribute("Tipo")=="img" then copiaToken=m;log("token copiado — Ctrl+V cola uma copia ao lado") end
+   return
+  end
+  if ctrl and input.KeyCode==Enum.KeyCode.V then
+   local alvo=copiaToken
+   if not (alvo and alvo.Parent and souDono(alvo)) then alvo=m end
+   if alvo and alvo.Parent and souDono(alvo) then pecaControl:FireServer("duplicar",alvo) end
+   return
+  end
   if m and m.Parent and souDono(m) then
    if input.KeyCode==Enum.KeyCode.One or input.KeyCode==Enum.KeyCode.KeypadOne then
     pecaControl:FireServer("aparencia",m,1)
    elseif input.KeyCode==Enum.KeyCode.Two or input.KeyCode==Enum.KeyCode.KeypadTwo then
     pecaControl:FireServer("aparencia",m,2)
    elseif input.KeyCode==Enum.KeyCode.T then pecaControl:FireServer("inverter",m)
+   elseif input.KeyCode==Enum.KeyCode.X and m:GetAttribute("Tipo")=="img" then pecaControl:FireServer("deitar",m)
    elseif input.KeyCode==Enum.KeyCode.R and m:GetAttribute("Tipo")=="obj" then pecaControl:FireServer("rotate",m)
    elseif input.KeyCode==Enum.KeyCode.Z then pecaControl:FireServer("turn",m)
    elseif input.KeyCode==Enum.KeyCode.F then pecaControl:FireServer("luz",m) end
@@ -2099,10 +2113,19 @@ local function desenhar(m, v)
     end
    end)
   end
-		local orientado=cf*CFrame.Angles(0,0,m:GetAttribute("Invertido")==true and math.pi or 0)
+  local deitado=m:GetAttribute("Deitado")==true
+  local orientado
+  if deitado then
+   -- V1 Oficial: token deitado no chao, face para cima
+   local yawD=math.rad(tonumber(m:GetAttribute("RotacaoY")) or 0)
+   orientado=CFrame.new(alvo.X, alvo.Y+0.05, alvo.Z)*CFrame.Angles(0,yawD,0)*CFrame.Angles(math.pi/2,0,0)
+   topoY = alvo.Y + 0.12
+  else
+   orientado=cf*CFrame.Angles(0,0,m:GetAttribute("Invertido")==true and math.pi or 0)
+   topoY = m:GetAttribute("Invertido")==true and alvo.Y or alvo.Y+h
+  end
 		v.img.CFrame = orientado
 		v.hit.CFrame = orientado
-		topoY = m:GetAttribute("Invertido")==true and alvo.Y or alvo.Y+h
 	end
 
  -- bolinha e nome sao desenhados em todos os clientes a partir do lock do servidor
@@ -2245,7 +2268,7 @@ do
   local box=criar("Frame",{AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Size=UDim2.new(1,-24,1,-32),BackgroundColor3=COR.fundo,BorderSizePixel=0,ZIndex=111},guideOverlay)
   criar("UISizeConstraint",{MaxSize=Vector2.new(520,560)},box);canto(12,box)
   criar("UIStroke",{Color=COR.ciano,Thickness=1.5},box)
-  criar("TextLabel",{Position=UDim2.fromOffset(14,8),Size=UDim2.new(1,-60,0,48),Text="Nexora Tabletop\nGuide • Versao 4.2",TextXAlignment=Enum.TextXAlignment.Left,BackgroundTransparency=1,TextColor3=COR.ciano,TextSize=17,Font=Enum.Font.GothamBold,ZIndex=112},box)
+  criar("TextLabel",{Position=UDim2.fromOffset(14,8),Size=UDim2.new(1,-60,0,48),Text="Nexora Tabletop\nGuide • V1 Oficial 5.0.0",TextXAlignment=Enum.TextXAlignment.Left,BackgroundTransparency=1,TextColor3=COR.ciano,TextSize=17,Font=Enum.Font.GothamBold,ZIndex=112},box)
   local x=criar("TextButton",{Position=UDim2.new(1,-38,0,10),Size=UDim2.fromOffset(28,28),Text="X",BackgroundColor3=COR.card,TextColor3=COR.branco,ZIndex=112},box)
   x.Activated:Connect(function() guideOverlay:Destroy();guideOverlay=nil end)
   local sc=criar("ScrollingFrame",{Position=UDim2.fromOffset(14,65),Size=UDim2.new(1,-28,1,-79),BackgroundTransparency=1,BorderSizePixel=0,AutomaticCanvasSize=Enum.AutomaticSize.Y,CanvasSize=UDim2.fromOffset(0,0),ScrollBarThickness=4,ZIndex=112},box)
@@ -2254,6 +2277,7 @@ do
    {"Selecionar e mover","PC: clique seleciona, arraste para mover. Celular: toque na peca e arraste o dedo no painel esquerdo. Soltar libera a selecao."},
    {"1 / 2 — Aparencia","Com um token selecionado, 1 escolhe a primeira aparencia e 2 escolhe a segunda. No celular, botoes no topo."},
    {"T — Inverter","Com token selecionado, inverte, leva o apoio/colisao ao teto e permite arrastar no teto. T novamente retorna ao piso."},
+   {"X — Deitar","Deita o token de imagem no chao, com a face para cima. X novamente coloca o token de pe. No celular, botao D no topo."},
    {"Colisão — Modelos e pistas","Ative Colisão e clique num modelo ou pista para alternar o bloqueio fisico."},
    {"Travar","Ative Travar e clique num modelo ou pista. Nem o Mestre move uma peca travada. Clique novamente no modo para destravar."},
    {"Pistas de imagem","No cadastro: Frente (imagem 1), Tras (imagem 2) OU ID de modelo. Imagens geram uma parte de 0.1 stud; cada face tem sua textura."},
@@ -2263,7 +2287,7 @@ do
    {"F — Iluminacao","Com a peca selecionada, liga/desliga a luz frontal de 180 graus. Em imagens, a luz segue a camera dentro do setor frontal de 180; atras volta ao rumo."},
    {"ALT + arrastar","Remove o limite de 30 studs por arrasto e permite apontar outro andar. Sem ALT, preserva o andar e acompanha degraus."},
    {"Camera — Frente e costas","A imagem continua em pe e acompanha a camera. Setor frontal de 180 graus mostra Frente 1/2; os 180 graus atras mostram Costas. 1/2 preservam o lado; Z inverte o rumo."},
-   {"Ctrl","Nao possui mais a funcao antiga de flip/troca por imagem avulsa."},
+   {"Ctrl+C / Ctrl+V","Ctrl+C guarda o token de imagem selecionado; Ctrl+V cola uma copia ao lado dele, no primeiro espaco livre. Respeita o limite de tokens."},
    {"Adicionar / arrastar card","Cadastre nome e faces. Arraste o card ao mapa para colocar diretamente, sem pedidos ao Mestre. Aceita Terrain, andares e pisos sem colisao."},
    {"Limpar","Exclusivo do Mestre: confirma antes de apagar todos os tokens e Models colocados no mapa. Preserva o catalogo."},
    {"Cam","Mestre: Players OFF/ON, Camera Livre e Seguir Camera. Player: Camera Livre se autorizado. O avatar invisivel acompanha a camera e reaparece no ponto final ao sair."},
@@ -2275,10 +2299,10 @@ do
    {"PER — Testes de pericia","Clique no nome da pericia para rolar os d20 do atributo. O maior dado + bonus forma o teste. T marca treinamento nas pericias restritas."},
    {"Historico / critico","A direita da ficha ficam os ultimos 10 testes daquele Player. Todos os d20 que tiram 20 aparecem em vermelho neon."},
    {"Defesa / Esquiva","Na aba Atributos, cada linha soma seus tres campos. Resistencias e Deslocamento ficam abaixo."},
-   {"Map — Mapas","Mestre: cenas em pastas por usuario. Salvar grava a cena na pasta selecionada; Apagar limpa somente a cena atual. A seta expande o conteudo; clicar no nome pede confirmacao para carregar com as colisoes salvas. Template e spawn permanecem solidos."},
+   {"Map — Mapas","Mestre: barra de mapas no topo leva a sala inteira (ate 12 jogadores) para outra place configurada em NEXORA_CONFIG.MapaPlaces; a cena atual e salva antes. Abaixo, cenas em pastas por usuario: Salvar grava na pasta selecionada; Apagar limpa a place (objetos, colisoes e fontes da cena) preservando as pastas salvas."},
    {"Ini — Inimigos","Mestre: fichas de inimigos em pastas coloridas com 12 cores. Clique na ficha para editar; tres pontinhos renomeiam, mudam de pasta ou excluem."},
    {"Tkn / Fic / Clima","Tkn abre o board. Fic abre a ficha; Mestre acessa fichas dos Players. Clima fica disponivel ao Mestre."},
-   {"Movimento e salvamento","Clique seleciona sem mover. Arrasto limitado a 30 studs por gesto; segure ALT para mover sem limite de distancia. Colisao ON continua bloqueando o percurso. Persistencia requer DataStore ativo."},
+   {"Movimento e salvamento","Clique seleciona sem mover. Arrasto limitado a 30 studs por gesto; segure ALT para mover sem limite de distancia. Colisao ON continua bloqueando o percurso. Limites por place: 500 tokens, 350 modelos e 400 pistas. Persistencia requer DataStore ativo."},
   }
   for i,item in ipairs(items) do
    local row=criar("Frame",{Size=UDim2.new(1,-6,0,0),AutomaticSize=Enum.AutomaticSize.Y,BackgroundColor3=COR.painel,BorderSizePixel=0,LayoutOrder=i,ZIndex=113},sc);canto(7,row)

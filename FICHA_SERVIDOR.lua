@@ -1,9 +1,9 @@
 -- Contexto validado antes de inicializar qualquer estado da mesa.
 local NexoraContexto=require(script.Parent:WaitForChild("SalaContexto"))
 local NexoraConfig=require(script.Parent:WaitForChild("NexoraConfig"))
-if game.PlaceId~=NexoraConfig.MesaPlaceId then return end
+if not NexoraConfig.ehPlaceMesa(game.PlaceId) then return end
 NexoraContexto.wait()
--- Nexora V4.2 - pacote completo
+-- Nexora V1 Oficial 5.0.0 - pacote completo
 --[[
 TIPO: Script
 ONDE: ServerScriptService

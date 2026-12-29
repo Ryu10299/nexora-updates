@@ -1,16 +1,22 @@
 -- Contexto validado antes de inicializar qualquer estado da mesa.
 local NexoraContexto=require(script.Parent:WaitForChild("SalaContexto"))
 local NexoraConfig=require(script.Parent:WaitForChild("NexoraConfig"))
-if game.PlaceId~=NexoraConfig.MesaPlaceId then return end
+if not NexoraConfig.ehPlaceMesa(game.PlaceId) then return end
 NexoraContexto.wait()
--- Nexora V4.2 | Script: MapServer em ServerScriptService
+-- Nexora V1 Oficial 5.0.0 | Script: MapServer em ServerScriptService
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local SS=game:GetService("ServerStorage")
 local DS=game:GetService("DataStoreService")
 local Http=game:GetService("HttpService")
+local TP=game:GetService("TeleportService")
+local Sessao=require(script.Parent:WaitForChild("SessaoServico"))
+local Salas=require(script.Parent:WaitForChild("SalasServico"))
+local Teleporte=require(script.Parent:WaitForChild("TeleporteServico"))
 local Rules=require(script.Parent:WaitForChild("CenaRegras"))
 local Base=require(script.Parent:WaitForChild("MapaBase"))
+local MAPA=game.PlaceId
+local MAPA_NS=(MAPA==NexoraConfig.MesaPlaceId) and "" or ("_m"..MAPA)
 Base.refresh()
 local function ensure(parent,name,class)
  local o=parent:FindFirstChild(name)
@@ -24,7 +30,7 @@ local get=ensure(rem,"MapasDados","RemoteFunction")
 local ctl=ensure(rem,"MapasControl","RemoteFunction")
 local notice=ensure(rem,"MapasAviso","RemoteEvent")
 local store
-store=NexoraContexto.store("cenas")
+store=NexoraContexto.store("cenas"..MAPA_NS)
 local Blocks=require(script.Parent.CenasArmazenamento)
 local banks={};local locks={};local last={};local sceneBusy=false
 local activeId=nil;local activeOwner=nil
@@ -73,7 +79,10 @@ end
 local function view(p,b)
  local folders={}
  for _,f in ipairs(b.pastas) do table.insert(folders,{id=f.id,nome=f.nome,parent=f.parent,salva=f.cenaRev~=nil,itens=f.resumo or summaries(f.cena)}) end
- return {pastas=folders,atual=activeOwner==p.UserId and activeId or nil,carregando=sceneBusy,owner=p.UserId}
+ local mapas={}
+ for _,m in ipairs(NexoraConfig.mapaLista()) do mapas[#mapas+1]={nome=m.nome,placeId=m.placeId,atual=m.placeId==MAPA,principal=m.principal==true} end
+ local atual=NexoraConfig.mapaInfo(MAPA)
+ return {pastas=folders,atual=activeOwner==p.UserId and activeId or nil,carregando=sceneBusy,owner=p.UserId,mapas=mapas,mapaAtual=MAPA,mapaNome=atual and atual.nome or "Mapa"}
 end
 local function mirror(p,b)
  local name="UID_"..p.UserId
@@ -93,15 +102,15 @@ local function persist(p,b)
  local kept={}
  for _,f in ipairs(nextBank.pastas) do kept[f.id]=true end
  local oldBank=banks[tostring(p.UserId)]
- for _,f in ipairs(oldBank and oldBank.pastas or {}) do if not kept[f.id] then changes["cenas:cena_"..f.id]={deleted=true} end end
+ for _,f in ipairs(oldBank and oldBank.pastas or {}) do if not kept[f.id] then changes["cenas"..MAPA_NS..":cena_"..f.id]={deleted=true} end end
  for _,f in ipairs(nextBank.pastas) do
   if f.cena then
    local m=Blocks.prepare(NexoraContexto.room.id,f.cena)
    f.resumo=summaries(f.cena);f.cenaRev=m.revision;f.bytes=m.bytes
-   changes["cenas:cena_"..f.id]=m;f.cena=nil
+   changes["cenas"..MAPA_NS..":cena_"..f.id]=m;f.cena=nil
   end
  end
- changes["cenas:usuario_"..p.UserId]=Blocks.prepare(NexoraContexto.room.id,nextBank)
+ changes["cenas"..MAPA_NS..":usuario_"..p.UserId]=Blocks.prepare(NexoraContexto.room.id,nextBank)
  NexoraContexto.commitMany(changes)
  banks[tostring(p.UserId)]=nextBank;mirror(p,nextBank)
  return nextBank
@@ -173,7 +182,7 @@ local function loadScene(p,f)
    notice:FireAllClients({tipo="progresso",atual=i,total=#stage,nome=f.nome})
    task.wait(.12)
   end
-  NexoraContexto.write("mesa","ativa",{id=f.id,owner=p.UserId,nome=f.nome,cena=f.cena})
+  NexoraContexto.write("mesa"..MAPA_NS,"ativa",{id=f.id,owner=p.UserId,nome=f.nome,cena=f.cena})
   for _,o in ipairs(old) do o:Destroy() end
   local keep={};for _,source in ipairs(sources) do keep[source.obj]=true end
   for _,kind in ipairs({"3DModelos","Pistas"}) do
@@ -237,16 +246,80 @@ ctl.OnServerInvoke=function(p,action,arg)
    if not captured then warn("[Nexora Map] Salvar: "..tostring(snapshot));error(snapshot) end
    local nextBank=copy(b);find(nextBank,arg.id).cena=snapshot;nextBank=persist(p,nextBank)
    activeOwner=p.UserId;activeId=arg.id
-   NexoraContexto.write("mesa","ativa",{id=arg.id,owner=p.UserId,nome=find(nextBank,arg.id).nome,cena=snapshot})
+   NexoraContexto.write("mesa"..MAPA_NS,"ativa",{id=arg.id,owner=p.UserId,nome=find(nextBank,arg.id).nome,cena=snapshot})
    return view(p,nextBank)
   elseif action=="carregar" then
    local f=find(b,arg.id);if not f then error("Pasta inválida ou de outro usuário.") end
    loadScene(p,f);return view(p,b)
   elseif action=="apagarCena" then
    Base.refresh();sceneBusy=true
-   local done,why=pcall(function() for _,o in ipairs(roots()) do o:Destroy() end;api("limpar") end)
+   local done,why=pcall(function()
+    for _,o in ipairs(roots()) do o:Destroy() end
+    api("limpar")
+    -- place limpa: fontes de cena antigas, colisoes auxiliares e restos visuais
+    for _,kind in ipairs({"3DModelos","Pistas"}) do
+     local lib=workspace:FindFirstChild(kind)
+     if lib then for _,o in ipairs(lib:GetChildren()) do if o:GetAttribute("NexoraCenaFonte")==true then o:Destroy() end end end
+    end
+    local col=workspace:FindFirstChild("NexoraColisoes")
+    if col then for _,o in ipairs(col:GetChildren()) do o:Destroy() end end
+    local vis=workspace:FindFirstChild("NexoraVisualTokens")
+    if vis then for _,o in ipairs(vis:GetChildren()) do if o:GetAttribute("NexoraLocal")~=true then o:Destroy() end end end
+   end)
    sceneBusy=false;if not done then error(why) end
-   activeId=nil;activeOwner=nil;NexoraContexto.write("mesa","ativa",{vazia=true});return view(p,b)
+   activeId=nil;activeOwner=nil;NexoraContexto.write("mesa"..MAPA_NS,"ativa",{vazia=true});return view(p,b)
+  elseif action=="irMapa" then
+   -- Leva a sala inteira (limite de 12) para outro mapa configurado.
+   local dest=type(arg.placeId)=="number" and arg.placeId or tonumber(arg.placeId)
+   local info=dest and NexoraConfig.mapaInfo(dest)
+   if not info then error("Mapa nao configurado. Adicione a place em NEXORA_CONFIG.MapaPlaces.") end
+   if dest==MAPA then error("A mesa ja esta neste mapa.") end
+   if sceneBusy then error("Aguarde o carregamento terminar.") end
+   if not recoveryReady then error("Mesa ainda restaurando. Aguarde.") end
+   -- 1) guarda a cena atual deste mapa antes de sair
+   local snap=capture()
+   NexoraContexto.write("mesa"..MAPA_NS,"ativa",{id=activeId,owner=activeOwner,nome="Mesa atual",cena=snap})
+   -- 2) jogadores presentes e autorizados
+   local grupo={}
+   for _,pl in ipairs(Players:GetPlayers()) do if NexoraContexto.authorize(pl) then grupo[#grupo+1]=pl end end
+   if #grupo==0 then error("Nenhum jogador na sala.") end
+   if #grupo>NexoraConfig.MaxPlayers then error("Limite de "..tostring(NexoraConfig.MaxPlayers).." jogadores por sala.") end
+   -- 3) servidor reservado no destino
+   local code
+   if dest==NexoraConfig.MesaPlaceId then
+    local r=Salas.get(NexoraContexto.room.id);code=r.reservedAccessCode
+   else
+    local okc,ac=pcall(function() return TP:ReserveServerAsync(dest) end)
+    if not okc or type(ac)~="string" or #ac==0 then error("Nao foi possivel reservar o servidor do mapa. Confira se a place existe na mesma experiencia.") end
+    code=ac
+   end
+   -- 4) ticket unico de transferencia para o grupo
+   local uids={};for _,pl in ipairs(grupo) do uids[#uids+1]=pl.UserId end
+   local token=Sessao.transfer(NexoraContexto.room.id,uids,dest)
+   -- 5) congela a sessao local: sem heartbeat, sem kick, sem liberar vagas
+   NexoraContexto.beginTransfer()
+   local ok,res=pcall(function()
+    return Teleporte.grupo(grupo,dest,code,{sala=NexoraContexto.room.id,ticket=token,mapa=dest})
+   end)
+   if not ok then
+    pcall(Sessao.cancelTransfer,NexoraContexto.room.id,uids,NexoraContexto.job)
+    NexoraContexto.cancelTransfer()
+    error(tostring(res))
+   end
+   -- 6) libera o lease para a proxima instancia assumir a sala
+   task.delay(1.5,function() pcall(NexoraContexto.finishTransfer) end)
+   if res.falhas and #res.falhas>0 then
+    -- quem nao conseguiu viajar sai limpo, com a vaga liberada
+    task.delay(3,function()
+     for _,pl in ipairs(grupo) do
+      if pl.Parent then
+       pcall(Sessao.release,NexoraContexto.room.id,pl.UserId,token)
+       pcall(function() pl:Kick("Nao foi possivel acompanhar o grupo. Volte pelo lobby e entre novamente.") end)
+      end
+     end
+    end)
+   end
+   return {transferindo=true,destino=dest,nome=info.nome,enviados=res.enviados or #grupo,mapas=view(p,b).mapas}
   end
   error("Ação inválida.")
  end)
@@ -254,7 +327,7 @@ ctl.OnServerInvoke=function(p,action,arg)
  return success and result or {erro=tostring(result)}
 end
 Players.PlayerRemoving:Connect(function(p) last[p]=nil end)
-print("[Nexora] MapServer V4.2: cenas por usuário, salvamento confirmado e troca gradual.")
+print("[Nexora] MapServer V1 Oficial 5.0.0: cenas por usuário e por mapa, place limpa e troca de mapa.")
 
 -- Recuperacao da ultima cena confirmada, mesmo se o Mestre estiver offline.
 local liveBusy=false
@@ -263,13 +336,13 @@ local function saveLive()
  liveBusy=true
  local ok,err=pcall(function()
   local snapshot=capture()
-  NexoraContexto.write("mesa","ativa",{id=activeId,owner=activeOwner,nome="Mesa atual",cena=snapshot})
+  NexoraContexto.write("mesa"..MAPA_NS,"ativa",{id=activeId,owner=activeOwner,nome="Mesa atual",cena=snapshot})
  end)
  liveBusy=false
  if not ok then warn("[Nexora Map] Autosave falhou; revisao anterior mantida: "..tostring(err)) end
 end
 local recoveryOk,recoveryError=pcall(function()
- local live=NexoraContexto.read("mesa","ativa")
+ local live=NexoraContexto.read("mesa"..MAPA_NS,"ativa")
  if live and not live.vazia and live.cena then
   local start=os.clock()
   while not api("estado").pronto and os.clock()-start<120 do task.wait(.2) end

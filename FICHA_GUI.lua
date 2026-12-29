@@ -6,7 +6,7 @@ while not NexoraRS:GetAttribute("NexoraPlace") and os.clock()-NexoraStart<30 do 
 if NexoraRS:GetAttribute("NexoraPlace")~="mesa" then return end
 while not NexoraPlayer:GetAttribute("NexoraSalaPronta") and os.clock()-NexoraStart<180 do task.wait(.1) end
 if not NexoraPlayer:GetAttribute("NexoraSalaPronta") then return end
--- Nexora V4.2 - pacote completo
+-- Nexora V1 Oficial 5.0.0 - pacote completo
 --[[
 TIPO: LocalScript
 ONDE: StarterPlayer > StarterPlayerScripts
@@ -32,17 +32,17 @@ local function log(txt)
 end
 
 local COR = {
-	fundo = Color3.fromRGB(8, 11, 22),
-	painel = Color3.fromRGB(13, 19, 34),
-	card = Color3.fromRGB(18, 26, 46),
-	card2 = Color3.fromRGB(24, 34, 60),
-	borda = Color3.fromRGB(42, 62, 104),
-	ciano = Color3.fromRGB(0, 224, 255),
-	roxo = Color3.fromRGB(148, 92, 255),
-	branco = Color3.fromRGB(232, 240, 255),
-	fraco = Color3.fromRGB(140, 160, 196),
-	ruim = Color3.fromRGB(255, 84, 112),
-	ok = Color3.fromRGB(60, 230, 150),
+	fundo = Color3.fromRGB(9,8,16),
+	painel = Color3.fromRGB(17,15,30),
+	card = Color3.fromRGB(25,22,44),
+	card2 = Color3.fromRGB(36,31,64),
+	borda = Color3.fromRGB(66,54,112),
+	ciano = Color3.fromRGB(178,120,255),
+	roxo = Color3.fromRGB(245,190,95),
+	branco = Color3.fromRGB(240,236,255),
+	fraco = Color3.fromRGB(160,150,196),
+	ruim = Color3.fromRGB(255,96,120),
+	ok = Color3.fromRGB(80,225,170),
 }
 
 local CLASSES = { "Ocultista", "Combatente", "Especialista" }

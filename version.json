@@ -1,9 +1,9 @@
 {
   "product": "Nexora Tabletop",
-  "version": "4.8.3",
-  "channel": "stable",
+  "version": "5.0.0",
+  "channel": "oficial",
   "minimum_installer_version": "1.0.0",
-  "release_notes": "V4.8.3: correcao pontual de colisao dos modelos por peca/geometria; portas e interiores nao bloqueados por bounding box. Fidelidade das malhas preservada no salvamento. Interface e demais recursos mantidos da 4.8.2.",
+  "release_notes": "Nexora V1 Oficial 5.0.0 (base 4.8.3): nova estetica (obsidiana/violeta/dourado); Map agora lista varias places-mapas configuradas em NEXORA_CONFIG.MapaPlaces e leva a sala inteira (limite 12) para outro mapa, com retry e envio individual de reserva; cena salva por usuario por mapa (cada place tem seu banco de cenas) e restauracao sem repor tokens; place limpa: Apagar remove objetos, colisoes auxiliares e fontes de cena antigas, sem modelos presos; comandos da linha V1 Oficial: X deita o token, Ctrl+C/Ctrl+V duplica, limites 500 tokens / 350 modelos / 400 pistas.",
   "files": [
     {
       "name": "NEXORA_CONFIG",
@@ -250,5 +250,6 @@
       "type": "LocalScript",
       "target": "StarterPlayerScripts"
     }
-  ]
+  ],
+  "line": "V1 Oficial"
 }

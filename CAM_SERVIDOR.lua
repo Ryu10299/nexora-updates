@@ -1,9 +1,9 @@
 -- Contexto validado antes de inicializar qualquer estado da mesa.
 local NexoraContexto=require(script.Parent:WaitForChild("SalaContexto"))
 local NexoraConfig=require(script.Parent:WaitForChild("NexoraConfig"))
-if game.PlaceId~=NexoraConfig.MesaPlaceId then return end
+if not NexoraConfig.ehPlaceMesa(game.PlaceId) then return end
 NexoraContexto.wait()
--- Nexora V4.2 | Script: CamServer em ServerScriptService
+-- Nexora V1 Oficial 5.0.0 | Script: CamServer em ServerScriptService
 -- Permissoes e personagem no servidor; somente o Mestre lider envia o enquadramento.
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")

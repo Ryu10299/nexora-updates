@@ -1,4 +1,4 @@
--- Nexora V4.8 | evolução integrada da V4.2
+-- Nexora V1 Oficial 5.0.0 | evolução integrada da V4.2
 local DS=game:GetService("DataStoreService")
 local Text=game:GetService("TextService")
 local TP=game:GetService("TeleportService")

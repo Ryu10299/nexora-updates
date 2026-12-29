@@ -1,11 +1,11 @@
--- Nexora V4.8 | evolução integrada da V4.2
+-- Nexora V1 Oficial 5.0.0 | evolução integrada da V4.2
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local U=require(script.Parent.NexoraUtil)
 local C=require(script.Parent.NexoraConfig)
 local E=require(script.Parent.SessaoServico)
 local B=require(script.Parent.CenasArmazenamento)
-local X={room=nil,root=nil,job=nil,fence=nil,valid=false,allowed={}}
+local X={room=nil,root=nil,job=nil,fence=nil,valid=false,allowed={},transferindo=false}
 function X.wait()
  while not X.room do task.wait(.1) end
  if not X.valid then error("Contexto de sala não disponível.") end
@@ -18,27 +18,45 @@ function X.start(room,root,job)
  task.spawn(function()
   while X.valid do
    task.wait(C.HeartbeatSeconds)
-   local ok,err=pcall(function()
-    X.root=E.renew(room.id,job,X.fence)
-    local users={}
-    for p in pairs(X.allowed) do
-     local R=require(script.Parent.SalasServico)
-     if not p.Parent then X.allowed[p]=nil
-     elseif not R.member(p.UserId,R.get(room.id)) then p:SetAttribute("NexoraPapel",nil);X.allowed[p]=nil;p:Kick("Acesso revogado. Retorne ao lobby.")
-     else users[#users+1]=p.UserId end
-    end
-    if #users>0 then E.presence(room.id,job,users) end
-   end)
-   if not ok then X.stop("Conexão de sessão perdida: "..tostring(err)) end
+   if X.transferindo then
+    -- troca de mapa em andamento: nao renova presenca nem derruba ninguem
+   else
+    local ok,err=pcall(function()
+     X.root=E.renew(room.id,job,X.fence)
+     local users={}
+     for p in pairs(X.allowed) do
+      local R=require(script.Parent.SalasServico)
+      if not p.Parent then X.allowed[p]=nil
+      elseif not R.member(p.UserId,R.get(room.id)) then p:SetAttribute("NexoraPapel",nil);X.allowed[p]=nil;p:Kick("Acesso revogado. Retorne ao lobby.")
+      else users[#users+1]=p.UserId end
+     end
+     if #users>0 then E.presence(room.id,job,users) end
+    end)
+    if not ok then X.stop("Conexão de sessão perdida: "..tostring(err)) end
+   end
   end
  end)
 end
 function X.stop(reason)
  X.valid=false
+ if X.transferindo then return end
  for p in pairs(X.allowed) do p:SetAttribute("NexoraPapel",nil);p:SetAttribute("NexoraSalaPronta",false);p:Kick(reason.." Retorne pelo lobby.") end
 end
+-- Troca de mapa: a sessao para de renovar presenca e nao derruba ninguem.
+function X.beginTransfer()
+ if X.transferindo then error("Transferencia ja em andamento.") end
+ X.transferindo=true
+end
+function X.cancelTransfer()
+ X.transferindo=false
+end
+function X.finishTransfer()
+ X.transferindo=true;X.valid=false
+ if X.room and X.job then pcall(E.relinquish,X.room.id,X.job) end
+ X.allowed={}
+end
 function X.authorize(p)
- return X.valid and X.root and X.root.expires>os.time() and X.allowed[p]==true and p.Parent==Players
+ return not X.transferindo and X.valid and X.root and X.root.expires>os.time() and X.allowed[p]==true and p.Parent==Players
   and p:GetAttribute("NexoraSalaId")==X.room.id
 end
 function X.accept(p)
@@ -97,6 +115,6 @@ end
 function X.guard(p,fn,...) if not X.authorize(p) then return {erro="Sala não autorizada ou carregando."} end return fn(p,...) end
 Players.PlayerRemoving:Connect(function(p)
  X.allowed[p]=nil
- if X.room then pcall(E.release,X.room.id,p.UserId,nil,X.job) end
+ if X.room and not X.transferindo then pcall(E.release,X.room.id,p.UserId,nil,X.job) end
 end)
 return X

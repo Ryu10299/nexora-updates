@@ -1,4 +1,4 @@
--- Nexora V4.8 | visual azul-escuro/preto da base preservado
+-- Nexora V1 Oficial 5.0.0 | visual azul-escuro/preto da base preservado
 local RS=game:GetService("ReplicatedStorage")
 local Players=game:GetService("Players")
 local p=Players.LocalPlayer
@@ -7,25 +7,25 @@ local rem=RS:WaitForChild("NexoraMesaRemotes",30);if not rem then return end
 local ctl=rem:WaitForChild("Control",10);if not ctl then return end
 local g=Instance.new("ScreenGui");g.Name="NexoraMesaGui";g.ResetOnSpawn=false;g.Parent=pg
 local b=Instance.new("TextButton");b.Name="VoltarLobby";b.Text="Lobby";b.Font=Enum.Font.GothamBold;b.TextSize=13
-b.BackgroundColor3=Color3.fromRGB(18,26,46);b.TextColor3=Color3.fromRGB(232,240,255)
+b.BackgroundColor3=Color3.fromRGB(25,22,44);b.TextColor3=Color3.fromRGB(240,236,255)
 b.Size=UDim2.fromOffset(66,36);b.Position=UDim2.new(0,12,1,-48);b.Parent=g
 local corner=Instance.new("UICorner");corner.CornerRadius=UDim.new(0,8);corner.Parent=b
-local status=Instance.new("TextLabel");status.BackgroundTransparency=1;status.TextColor3=Color3.fromRGB(232,240,255)
+local status=Instance.new("TextLabel");status.BackgroundTransparency=1;status.TextColor3=Color3.fromRGB(240,236,255)
 status.TextSize=12;status.TextWrapped=true;status.Size=UDim2.new(.7,0,0,42);status.Position=UDim2.new(0,88,1,-50);status.Parent=g
 b.Activated:Connect(function()
  b.Text="…";local ok,r=pcall(function() return ctl:InvokeServer("lobby") end)
  if not ok or (type(r)=="table" and r.erro) then status.Text=ok and r.erro or "Falha de conexão. Tente novamente.";b.Text="Lobby" end
 end)
 local recovery=Instance.new("Frame");recovery.Name="ErroEntradaMesa";recovery.AnchorPoint=Vector2.new(.5,.5)
-recovery.Position=UDim2.fromScale(.5,.5);recovery.Size=UDim2.new(.9,0,.45,0);recovery.BackgroundColor3=Color3.fromRGB(13,19,34)
+recovery.Position=UDim2.fromScale(.5,.5);recovery.Size=UDim2.new(.9,0,.45,0);recovery.BackgroundColor3=Color3.fromRGB(17,15,30)
 recovery.BorderSizePixel=0;recovery.Visible=false;recovery.Parent=g
 local rc=Instance.new("UICorner");rc.CornerRadius=UDim.new(0,12);rc.Parent=recovery
 local texto=Instance.new("TextLabel");texto.Position=UDim2.fromOffset(16,16);texto.Size=UDim2.new(1,-32,1,-88)
 texto.BackgroundTransparency=1;texto.TextWrapped=true;texto.TextSize=15;texto.Font=Enum.Font.GothamMedium
-texto.TextColor3=Color3.fromRGB(232,240,255);texto.Parent=recovery
+texto.TextColor3=Color3.fromRGB(240,236,255);texto.Parent=recovery
 local voltar=Instance.new("TextButton");voltar.Position=UDim2.new(0,16,1,-60);voltar.Size=UDim2.new(1,-32,0,44)
-voltar.Text="Voltar ao Lobby";voltar.TextSize=15;voltar.Font=Enum.Font.GothamBold;voltar.BackgroundColor3=Color3.fromRGB(0,86,116)
-voltar.TextColor3=Color3.fromRGB(232,240,255);voltar.Parent=recovery
+voltar.Text="Voltar ao Lobby";voltar.TextSize=15;voltar.Font=Enum.Font.GothamBold;voltar.BackgroundColor3=Color3.fromRGB(86,58,150)
+voltar.TextColor3=Color3.fromRGB(240,236,255);voltar.Parent=recovery
 voltar.Activated:Connect(function()
  local ok,res=pcall(function() return ctl:InvokeServer("lobby") end)
  if not ok or (type(res)=="table" and res.erro) then texto.Text=ok and res.erro or "Falha de conexao. Tente novamente." end

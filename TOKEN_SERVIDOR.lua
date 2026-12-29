@@ -1,9 +1,10 @@
 -- Contexto validado antes de inicializar qualquer estado da mesa.
 local NexoraContexto=require(script.Parent:WaitForChild("SalaContexto"))
 local NexoraConfig=require(script.Parent:WaitForChild("NexoraConfig"))
-if game.PlaceId~=NexoraConfig.MesaPlaceId then return end
+local PLACE_NS=(game.PlaceId==NexoraConfig.MesaPlaceId) and "" or ("_m"..game.PlaceId) -- tabuleiro separado por mapa
+if not NexoraConfig.ehPlaceMesa(game.PlaceId) then return end
 NexoraContexto.wait()
--- Nexora V4.2 - pacote completo
+-- Nexora V1 Oficial 5.0.0 - pacote completo
 --[[
 TIPO: Script
 ONDE: ServerScriptService
@@ -21,8 +22,12 @@ local HttpService = game:GetService("HttpService")
 --==============================================================
 -- CONFIGURACAO
 --==============================================================
-local LIMITE_TOTAL = 300      -- maximo de pecas no mapa
-local LIMITE_JOGADOR = 80     -- maximo de pecas por jogador
+local Limites=NexoraConfig.Limites or {}
+local LIMITE_TOKENS = tonumber(Limites.Tokens) or 500    -- maximo de tokens de imagem
+local LIMITE_MODELOS = tonumber(Limites.Modelos) or 350  -- maximo de modelos 3D
+local LIMITE_PISTAS = tonumber(Limites.Pistas) or 400    -- maximo de pistas
+local LIMITE_TOTAL = LIMITE_TOKENS + LIMITE_MODELOS + LIMITE_PISTAS
+local LIMITE_JOGADOR = 200     -- maximo de pecas por jogador
 local PECA_W = 2.6            -- largura inicial da imagem (studs)
 local PECA_H = 3.8            -- altura inicial da imagem (studs)
 local COLIDE = true           -- pe do token com colisor (false = so visual)
@@ -338,9 +343,14 @@ local function aplicar(m)
 	base.CanQuery = false
 	base.CanTouch = false
 	base.Transparency = 1
-	-- corpo sempre reto: nada de deitar
+	-- corpo reto; "Deitado" deita o token de imagem no chao
 	local roll=m:GetAttribute("Invertido")==true and math.pi or 0
- corpo.CFrame = CFrame.new(fx, fy + (m:GetAttribute("Invertido")==true and -1 or 1)*(PE + corpo.Size.Y / 2), fz)*CFrame.Angles(0,math.rad(tonumber(m:GetAttribute("RotacaoY")) or 0),roll)
+ local yawRad=math.rad(tonumber(m:GetAttribute("RotacaoY")) or 0)
+ if m:GetAttribute("Deitado")==true and m:GetAttribute("Tipo")~="obj" then
+  corpo.CFrame = CFrame.new(fx, fy + PE + 0.04, fz)*CFrame.Angles(0,yawRad,0)*CFrame.Angles(math.pi/2,0,0)
+ else
+  corpo.CFrame = CFrame.new(fx, fy + (m:GetAttribute("Invertido")==true and -1 or 1)*(PE + corpo.Size.Y / 2), fz)*CFrame.Angles(0,yawRad,roll)
+ end
  -- Inversao usa apoio no teto: disco colidente acima da imagem.
  -- Corpo e imagem descem a partir da face inferior do teto.
  base:SetAttribute("Invertido",m:GetAttribute("Invertido")==true)
@@ -395,8 +405,28 @@ local function montar(tipo, valor, pos, w, h, revelado, luz, dono)
 	return m
 end
 
+local function contarCategoria(categoria)
+	local n = 0
+	for _, m in ipairs(pecasFolder:GetChildren()) do
+		if m:IsA("Model") then
+			local obj = m:GetAttribute("Tipo")=="obj"
+			local pista = m:GetAttribute("Pista")==true
+			if categoria=="token" then
+				if not obj then n=n+1 end
+			elseif categoria=="pista" then
+				if obj and pista then n=n+1 end
+			else
+				if obj and not pista then n=n+1 end
+			end
+		end
+	end
+	return n
+end
 local function criarPeca(p, tipo, valor, pos, w, h)
 	if #pecasFolder:GetChildren() >= LIMITE_TOTAL then return nil end
+	local categoria=(tipo=="obj") and (pastaPistas():FindFirstChild(tostring(valor)) and "pista" or "modelo") or "token"
+	local teto=(categoria=="token") and LIMITE_TOKENS or (categoria=="pista" and LIMITE_PISTAS or LIMITE_MODELOS)
+	if contarCategoria(categoria) >= teto then return nil end
 	if contarDo(p) >= LIMITE_JOGADOR then return nil end
 	local m = montar(tipo, valor, pos, w, h, false, false, p.UserId)
  m:SetAttribute("MovimentoLivre",ehMestre(p))
@@ -456,6 +486,7 @@ local function serializarPecas()
      profundidade=tonumber(m:GetAttribute("D")),
      token={id=m:GetAttribute("TokenDefId"),nome=m:GetAttribute("NomeToken"),frente1=m:GetAttribute("frente1"),costas1=m:GetAttribute("costas1"),frente2=m:GetAttribute("frente2"),costas2=m:GetAttribute("costas2")},
      aparencia=m:GetAttribute("Aparencia") or 1,invertido=m:GetAttribute("Invertido")==true,
+     deitado=m:GetAttribute("Deitado")==true,
      rotacaoInicial=m:GetAttribute("RotacaoInicial") or m:GetAttribute("RotacaoY") or 0,
      rotacao=tonumber(m:GetAttribute("RotacaoY")) or 0,
      livre=m:GetAttribute("MovimentoLivre")==true,colisao=m:GetAttribute("Colisao")==true,travado=m:GetAttribute("Travado")==true,semColisao=m:GetAttribute("CenaSemColisao")==true,
@@ -504,7 +535,7 @@ local function salvar(agora)
  end}
  local ok,err=pcall(function()
 
-		batch:SetAsync("tabuleiro", { v = 2, pecas = serializarPecas() })
+		batch:SetAsync("tabuleiro"..PLACE_NS, { v = 2, pecas = serializarPecas() })
   local catalogo={};for _,m in ipairs(pastaPistas():GetChildren()) do
    local nodes=salvarFonteCena(m)
    if nodes then table.insert(catalogo,{nome=m.Name,nodes=nodes})
@@ -538,6 +569,7 @@ local function reconstruir(it,semColisao)
    m:SetAttribute("MovimentoLivre",it.livre==true);m:SetAttribute("Colisao",not semColisao and it.colisao==true);m:SetAttribute("Travado",it.travado==true)
    if it.profundidade then m:SetAttribute("D",tonumber(it.profundidade)) end
    m:SetAttribute("Invertido",it.invertido==true)
+   m:SetAttribute("Deitado",it.deitado==true)
    if it.invertido==true then local base=m:FindFirstChild("Base");base.CFrame=CFrame.new(pos.X,pos.Y-BASE_ALT/2,pos.Z)*CFrame.Angles(0,0,math.pi/2) end
    m:SetAttribute("RotacaoY",(tonumber(it.rotacao) or 0)%360)
    m:SetAttribute("RotacaoInicial",(tonumber(it.rotacaoInicial) or tonumber(it.rotacao) or 0)%360)
@@ -591,7 +623,7 @@ local function carregar()
    end
   end
  end
- local ok, dados = pcall(function() return store:GetAsync("tabuleiro") end)
+ local ok, dados = pcall(function() return store:GetAsync("tabuleiro"..PLACE_NS) end)
  if not ok then error("Falha de leitura tabuleiro; salvamento bloqueado.") end
 	if ok and type(dados) == "table" and type(dados.pecas) == "table" then
 		for _, it in ipairs(dados.pecas) do reconstruir(it) end
@@ -611,7 +643,7 @@ local function carregar()
 				}
     for _,t in ipairs(type(v.tokens)=="table" and v.tokens or {}) do
      local clean=validarToken(t)
-     if clean and type(t.id)=="string" and #boards[k].tokens<400 then clean.id=t.id;table.insert(boards[k].tokens,clean) end
+     if clean and type(t.id)=="string" and #boards[k].tokens<LIMITE_TOKENS then clean.id=t.id;table.insert(boards[k].tokens,clean) end
     end
    end
   end
@@ -875,7 +907,7 @@ pecaControl.OnServerEvent:Connect(function(p, acao, a, b, c)
   if not t then pecaAviso:FireClient(p,{erro=erro,cadastroErro=true});return end
   for _,k in ipairs({"frente1","costas1","frente2","costas2"}) do if t[k] then t[k]=resolverImagem(t[k]) end end
   local bd=boardDe(p)
-  if #bd.tokens>=400 then pecaAviso:FireClient(p,{erro="Limite de 400 tokens no board.",cadastroErro=true});return end
+  if #bd.tokens>=LIMITE_TOKENS then pecaAviso:FireClient(p,{erro="Limite de tokens do tabuleiro atingido.",cadastroErro=true});return end
   t.id="TOK_"..HttpService:GenerateGUID(false)
   table.insert(bd.tokens,t);mudou=true
   local d=dadosDe(p);d.cadastroOk=t.id;pecaAviso:FireClient(p,d);return
@@ -918,6 +950,7 @@ pecaControl.OnServerEvent:Connect(function(p, acao, a, b, c)
    m:SetAttribute("Aparencia",b)
   else
    local base=m:FindFirstChild("Base");if not base then return end
+   if m:GetAttribute("Deitado")==true then m:SetAttribute("Deitado",false) end -- inverter volta a pe
    local anterior=m:GetAttribute("Invertido")==true
    local anchor=base.Position+Vector3.new(0,anterior and BASE_ALT/2 or -BASE_ALT/2,0)
    local surface
@@ -934,6 +967,53 @@ pecaControl.OnServerEvent:Connect(function(p, acao, a, b, c)
    aplicar(m)
   end
   mudou=true;return
+ end
+
+ -- V1 Oficial: X deita o token de imagem no chao (alterna).
+ if acao=="deitar" then
+  local m=pecaDoCliente(p,a)
+  if not m or m:GetAttribute("Tipo")~="img" then pecaAviso:FireClient(p,{erro="Deitar vale para tokens de imagem."});return end
+  if m:GetAttribute("Travado")==true or not podeMexer(p,m) or m:GetAttribute("SelecionadorId")~=p.UserId then return end
+  local deitado=not (m:GetAttribute("Deitado")==true)
+  m:SetAttribute("Deitado",deitado)
+  if deitado then m:SetAttribute("Invertido",false) end
+  aplicar(m);mudou=true;return
+ end
+ -- V1 Oficial: Ctrl+C / Ctrl+V duplica o token de imagem selecionado ao lado.
+ if acao=="duplicar" then
+  local m=pecaDoCliente(p,a)
+  if not m or m:GetAttribute("Tipo")~="img" or not podeMexer(p,m) then return end
+  local base=m:FindFirstChild("Base");if not base then return end
+  local w=tonumber(m:GetAttribute("W")) or PECA_W
+  local h=tonumber(m:GetAttribute("H")) or PECA_H
+  local origem=base.Position
+  local function livre(x,z)
+   for _,o in ipairs(pecasFolder:GetChildren()) do
+    if o~=m and o:IsA("Model") then
+     local b=o:FindFirstChild("Base")
+     if b then local dx,dz=b.Position.X-x,b.Position.Z-z;if dx*dx+dz*dz < (w*0.8)*(w*0.8) then return false end end
+    end
+   end
+   return true
+  end
+  local dest=nil
+  for _,off in ipairs({Vector3.new(w+0.6,0,0),Vector3.new(-(w+0.6),0,0),Vector3.new(0,0,h+0.6),Vector3.new(0,0,-(h+0.6)),Vector3.new(w+0.6,0,h+0.6),Vector3.new(-(w+0.6),0,-(h+0.6))}) do
+   local cand=posicaoOk(origem+off)
+   if cand and livre(cand.X,cand.Z) then dest=cand;break end
+  end
+  if not dest then pecaAviso:FireClient(p,{erro="Sem espaco livre ao lado para colar a copia."});return end
+  local valor=m:GetAttribute("ImageId") or ""
+  local copia=spawnSeguro(p,"img",valor,dest,w,h)
+  if not copia then pecaAviso:FireClient(p,{erro="Limite de tokens atingido."});return end
+  for _,k in ipairs({"TokenDefId","NomeToken","frente1","costas1","frente2","costas2","Aparencia","frente","costas"}) do
+   local v=m:GetAttribute(k);if v~=nil then copia:SetAttribute(k,v) end
+  end
+  local yaw=tonumber(m:GetAttribute("RotacaoY")) or 0
+  copia:SetAttribute("RotacaoY",yaw);copia:SetAttribute("RotacaoInicial",yaw)
+  copia:SetAttribute("Deitado",m:GetAttribute("Deitado")==true)
+  copia:SetAttribute("Dono",p.UserId)
+  aplicar(copia)
+  avisar(p);return
  end
 
  if acao=="resize" or acao=="rotate" or acao=="turn" or acao=="inverter" then
@@ -1173,7 +1253,7 @@ pecaControl.OnServerEvent:Connect(function(p, acao, a, b, c)
    local pista=nil
    for _,v in ipairs(bd.pistas) do if v.id==tostring(a or "") then pista=v end end
    if not (pista and pos) then return end
-   if #pecasFolder:GetChildren()>=LIMITE_TOTAL then return end
+   if contarCategoria("pista")>=LIMITE_PISTAS then return end
    local pasta=pastaPistas();local original=pasta and pasta:FindFirstChild(pista.modelo)
    if not original then return end
    local ok,cf,size=pcall(function() if original:IsA("BasePart") then return original.CFrame,original.Size end return original:GetBoundingBox() end)
@@ -1256,8 +1336,12 @@ local carregandoCena=false
 local cenasProntas=false
 local function limparPecas()
  for m in pairs(preparandoColisao) do preparandoColisao[m]=nil end
-  for m,v in pairs(cacheColisao) do v.clone:Destroy();cacheColisao[m]=nil end
+ for m,v in pairs(cacheColisao) do v.clone:Destroy();cacheColisao[m]=nil end
  for _,m in ipairs(pecasFolder:GetChildren()) do if m:IsA("Model") then m:Destroy() end end
+ -- place limpa: nenhum clone de colisao sobra para tras
+ local pastaCol=pastaEm(workspace,"NexoraColisoes")
+ for _,o in ipairs(pastaCol:GetChildren()) do o:Destroy() end
+ pedidos={};atualizarPedidos()
 end
 local function carregarCena(itens,restaurar)
  if carregandoCena then return false,"Uma cena ja esta carregando." end
@@ -1308,7 +1392,7 @@ local loadOk,loadErr=pcall(carregar)
 if not loadOk then NexoraContexto.stop("Falha de leitura do tabuleiro; dados preservados: "..tostring(loadErr));return end
 cenasProntas=true
 
-remotes:SetAttribute("NexoraTokenVersao","4.6")
+remotes:SetAttribute("NexoraTokenVersao","5.0")
 print("[OrdemP] TokenServer pronto (" .. #pecasFolder:GetChildren() .. " pecas no mapa)")
 if not temStore then
 	print("[OrdemP] TokenServer: ligue Enable Studio Access to API Services pra salvar")

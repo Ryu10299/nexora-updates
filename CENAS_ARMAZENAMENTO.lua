@@ -1,4 +1,4 @@
--- Nexora V4.6 | evolução integrada da V4.2
+-- Nexora V1 Oficial 5.0.0 | evolução integrada da V4.2
 local DS=game:GetService("DataStoreService")
 local Http=game:GetService("HttpService")
 local U=require(script.Parent.NexoraUtil)

@@ -1,4 +1,4 @@
--- Nexora V4.2 - pacote completo
+-- Nexora V1 Oficial 5.0.0 - pacote completo
 --[[
 TIPO: ModuleScript
 ONDE: ReplicatedStorage
@@ -15,18 +15,18 @@ local Kit = {}
 Kit.isMobile = UserInputService.TouchEnabled and not UserInputService.MouseEnabled
 
 Kit.COR = {
-	FUNDO    = Color3.fromRGB(10, 18, 34),
-	PAINEL   = Color3.fromRGB(16, 30, 56),
+	FUNDO    = Color3.fromRGB(9,8,16),
+	PAINEL   = Color3.fromRGB(17,15,30),
 	LINHA    = Color3.fromRGB(12, 20, 40),
-	BRANCO   = Color3.fromRGB(240, 250, 255),
-	CIANO    = Color3.fromRGB(130, 225, 255),
-	AZUL     = Color3.fromRGB(70, 140, 240),
-	VERMELHO = Color3.fromRGB(255, 70, 90),
-	VERDE    = Color3.fromRGB(90, 240, 160),
-	LARANJA  = Color3.fromRGB(255, 185, 105),
-	LAVANDA  = Color3.fromRGB(160, 175, 255),
-	CINZA    = Color3.fromRGB(190, 205, 225),
-	APAGADO  = Color3.fromRGB(150, 172, 200),
+	BRANCO   = Color3.fromRGB(240,236,255),
+	CIANO    = Color3.fromRGB(178,120,255),
+	AZUL     = Color3.fromRGB(110,90,230),
+	VERMELHO = Color3.fromRGB(255,96,120),
+	VERDE    = Color3.fromRGB(80,225,170),
+	LARANJA  = Color3.fromRGB(245,190,95),
+	LAVANDA  = Color3.fromRGB(180,160,255),
+	CINZA    = Color3.fromRGB(200,194,225),
+	APAGADO  = Color3.fromRGB(160,150,196),
 	ROXO     = Color3.fromRGB(170, 120, 255),
 	SANGUE   = Color3.fromRGB(200, 40, 60),
 }

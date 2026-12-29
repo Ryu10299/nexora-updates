@@ -1,10 +1,10 @@
--- Nexora V4.8 | evolução integrada da V4.2
+-- Nexora V1 Oficial 5.0.0 | evolução integrada da V4.2
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local Run=game:GetService("RunService")
 local U=require(script.Parent.NexoraUtil)
 local C=require(script.Parent.NexoraConfig)
-if game.PlaceId~=C.MesaPlaceId and workspace:GetAttribute("NexoraModoLugar")~="Mesa" then warn("[Nexora] MesaServer fora da place configurada.");return end
+if not C.ehPlaceMesa(game.PlaceId) and workspace:GetAttribute("NexoraModoLugar")~="Mesa" then warn("[Nexora] MesaServer fora da place configurada.");return end
 local X=require(script.Parent.SalaContexto)
 local R=require(script.Parent.SalasServico)
 local E=require(script.Parent.SessaoServico)
@@ -20,14 +20,22 @@ local function added(p)
  local rid,token
  local ok,err=pcall(function()
   local data=p:GetJoinData()
-  -- Em producao a origem e obrigatoria; Studio nao reproduz SourcePlaceId.
-  if not Run:IsStudio() and (data.SourceGameId~=game.GameId or data.SourcePlaceId~=C.LobbyPlaceId) then error("Entre pelo lobby da experiencia.") end
   local td=data.TeleportData
   if type(td)~="table" or not U.validId(td.sala) or not U.validId(td.ticket) then error("Teleporte sem contexto válido.") end
+  -- Em producao a origem e obrigatoria: Lobby ou outro mapa da mesma sala.
+  if not Run:IsStudio() then
+   local origem=data.SourcePlaceId
+   local doLobby=origem==C.LobbyPlaceId
+   local deMapa=C.ehPlaceMesa(origem) and tonumber(td.mapa)==game.PlaceId
+   if data.SourceGameId~=game.GameId or not (doLobby or deMapa) then error("Entre pelo lobby da experiencia.") end
+  end
   rid,token=td.sala,td.ticket
   local r=R.get(rid)
   local studio=Run:IsStudio() -- IDs no Test/Team Test diferem; acesso e ticket nunca ignorados
-  if not studio then T.destination(r,game.PrivateServerId,game.PrivateServerOwnerId,game.PlaceId) end
+  if not studio then
+   if game.PlaceId==C.MesaPlaceId then T.destination(r,game.PrivateServerId,game.PrivateServerOwnerId,game.PlaceId)
+   elseif tonumber(td.mapa)~=game.PlaceId then error("Destino de mapa invalido. Retorne pelo lobby.") end
+  end
   local ticket=E.ticket(rid,p.UserId,token);T.validate(p.UserId,r,ticket)
   while initializing do task.wait(.1) end
   if X.room and X.room.id~=rid then error("Outra sala já ocupa esta instância.") end

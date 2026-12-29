@@ -1,4 +1,4 @@
--- Nexora V4.8.2 | lobby enxuto, tela cheia, 3 abas
+-- Nexora V1 Oficial 5.0.0 | lobby enxuto, tela cheia, 3 abas
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local Http=game:GetService("HttpService")
@@ -12,9 +12,9 @@ while not RS:GetAttribute("NexoraPlace") and os.clock()-boot<12 do task.wait(.1)
 if RS:GetAttribute("NexoraPlace")=="mesa" then return end
 local old=pg:FindFirstChild("NexoraLobbyGui");if old then old:Destroy() end
 local oldBg=pg:FindFirstChild("NexoraLobbyBackground");if oldBg then oldBg:Destroy() end
-local COR={fundo=Color3.fromRGB(8,11,22),painel=Color3.fromRGB(13,19,34),card=Color3.fromRGB(18,26,46),
- borda=Color3.fromRGB(42,62,104),ciano=Color3.fromRGB(0,224,255),branco=Color3.fromRGB(232,240,255),
- fraco=Color3.fromRGB(140,160,196),ruim=Color3.fromRGB(255,84,112),ok=Color3.fromRGB(70,214,160)}
+local COR={fundo=Color3.fromRGB(9,8,16),painel=Color3.fromRGB(17,15,30),card=Color3.fromRGB(25,22,44),
+ borda=Color3.fromRGB(66,54,112),ciano=Color3.fromRGB(178,120,255),branco=Color3.fromRGB(240,236,255),
+ fraco=Color3.fromRGB(160,150,196),ruim=Color3.fromRGB(255,96,120),ok=Color3.fromRGB(70,214,160)}
 local touch=UIS.TouchEnabled and not UIS.KeyboardEnabled
 local H=touch and 48 or 40
 local content
@@ -36,7 +36,7 @@ local function label(parent,text,height,color,size)
   TextXAlignment=Enum.TextXAlignment.Left,Font=Enum.Font.GothamMedium,TextColor3=color or COR.branco,BackgroundTransparency=1},parent)
 end
 local function button(parent,text,fn,kind)
- local bg=kind=="primary" and Color3.fromRGB(0,86,116) or (kind=="danger" and Color3.fromRGB(88,22,38) or COR.card)
+ local bg=kind=="primary" and Color3.fromRGB(86,58,150) or (kind=="danger" and Color3.fromRGB(88,22,38) or COR.card)
  local b=create("TextButton",{Size=UDim2.new(1,0,0,H),Text=text,TextSize=touch and 15 or 14,Font=Enum.Font.GothamBold,
   TextColor3=kind=="danger" and COR.ruim or COR.branco,BackgroundColor3=bg,AutoButtonColor=false},parent)
  style(b,kind=="primary" and COR.ciano or (kind=="danger" and COR.ruim or COR.borda))

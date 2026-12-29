@@ -6,7 +6,7 @@ while not NexoraRS:GetAttribute("NexoraPlace") and os.clock()-NexoraStart<30 do 
 if NexoraRS:GetAttribute("NexoraPlace")~="mesa" then return end
 while not NexoraPlayer:GetAttribute("NexoraSalaPronta") and os.clock()-NexoraStart<180 do task.wait(.1) end
 if not NexoraPlayer:GetAttribute("NexoraSalaPronta") then return end
--- Nexora V4.2 | LocalScript: CamGui em StarterPlayer > StarterPlayerScripts
+-- Nexora V1 Oficial 5.0.0 | LocalScript: CamGui em StarterPlayer > StarterPlayerScripts
 -- Barra rapida pequena ao lado de Guide; board CAM com Balancar e Zoom.
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
@@ -26,7 +26,7 @@ local function make(cl,props,parent)
  local o=Instance.new(cl);for k,v in pairs(props) do o[k]=v end;o.Parent=parent;return o
 end
 local gui=make("ScreenGui",{Name="NexoraCamGui",ResetOnSpawn=false,IgnoreGuiInset=true,DisplayOrder=470,ZIndexBehavior=Enum.ZIndexBehavior.Sibling},pg)
-local C={bg=Color3.fromRGB(8,11,22),card=Color3.fromRGB(24,34,60),text=Color3.fromRGB(232,240,255),cyan=Color3.fromRGB(0,224,255)}
+local C={bg=Color3.fromRGB(9,8,16),card=Color3.fromRGB(36,31,64),text=Color3.fromRGB(240,236,255),cyan=Color3.fromRGB(178,120,255)}
 local function btn(parent,name,text,pos,size,fn,textSize)
  local o=make("TextButton",{Name=name,Text=text,Position=pos,Size=size,BackgroundColor3=C.card,TextColor3=C.text,TextSize=textSize or 13,Font=Enum.Font.GothamBold,BorderSizePixel=0},parent)
  make("UICorner",{CornerRadius=UDim.new(0,8)},o);o.Activated:Connect(fn);return o
@@ -48,7 +48,7 @@ local status=make("TextLabel",{Position=UDim2.fromOffset(12,268),Size=UDim2.new(
 local rapida=make("Frame",{Name="CamRapida",AnchorPoint=Vector2.new(0,1),Position=UDim2.new(0,94,1,-14),Size=UDim2.fromOffset(244,32),BackgroundColor3=C.bg,BackgroundTransparency=0.06,BorderSizePixel=0,Visible=false},gui)
 make("UICorner",{CornerRadius=UDim.new(0,10)},rapida)
 make("UIStroke",{Color=C.cyan,Thickness=1,Transparency=.35},rapida)
-local lblVel=make("TextLabel",{Position=UDim2.fromOffset(4,0),Size=UDim2.fromOffset(58,32),Text="V4.2 Z70",TextColor3=C.cyan,TextSize=10,Font=Enum.Font.GothamBold,BackgroundTransparency=1,TextWrapped=true},rapida)
+local lblVel=make("TextLabel",{Position=UDim2.fromOffset(4,0),Size=UDim2.fromOffset(58,32),Text="V1 OF 5.0",TextColor3=C.cyan,TextSize=10,Font=Enum.Font.GothamBold,BackgroundTransparency=1,TextWrapped=true},rapida)
 
 --==============================================================
 -- ESTADO

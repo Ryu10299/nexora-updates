@@ -6,7 +6,7 @@ while not NexoraRS:GetAttribute("NexoraPlace") and os.clock()-NexoraStart<30 do 
 if NexoraRS:GetAttribute("NexoraPlace")~="mesa" then return end
 while not NexoraPlayer:GetAttribute("NexoraSalaPronta") and os.clock()-NexoraStart<180 do task.wait(.1) end
 if not NexoraPlayer:GetAttribute("NexoraSalaPronta") then return end
--- Nexora V4.2 | LocalScript MapGui em StarterPlayerScripts
+-- Nexora V1 Oficial 5.0.0 | LocalScript MapGui em StarterPlayerScripts
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local UIS=game:GetService("UserInputService")
@@ -17,7 +17,7 @@ local get=rem and rem:WaitForChild("MapasDados",15)
 local control=rem and rem:WaitForChild("MapasControl",15)
 local events=rem and rem:WaitForChild("MapasAviso",15)
 if not get or not control or not events then warn("[Nexora] Instale MapServer e CenaRegras V4.2.");return end
-local C={bg=Color3.fromRGB(8,11,22),card=Color3.fromRGB(23,33,58),white=Color3.fromRGB(232,240,255),cyan=Color3.fromRGB(110,170,195),red=Color3.fromRGB(210,75,90)}
+local C={bg=Color3.fromRGB(9,8,16),card=Color3.fromRGB(33,29,58),white=Color3.fromRGB(240,236,255),cyan=Color3.fromRGB(170,130,240),red=Color3.fromRGB(210,75,90)}
 local function make(cl,props,parent) local o=Instance.new(cl);for k,v in pairs(props or {}) do o[k]=v end;o.Parent=parent;return o end
 local function round(o) make("UICorner",{CornerRadius=UDim.new(0,8)},o) end
 local function button(parent,name,text,pos,size,fn,z)
@@ -31,12 +31,14 @@ local gui=make("ScreenGui",{Name="NexoraMapGui",ResetOnSpawn=false,IgnoreGuiInse
 local board=make("Frame",{Name="BoardMap",AnchorPoint=Vector2.new(0,.5),Position=UDim2.new(0,12,.5,0),Size=UDim2.fromOffset(360,430),BackgroundColor3=C.bg,BorderSizePixel=0,Visible=false,Active=true,ClipsDescendants=true},gui);round(board)
 make("UIStroke",{Color=C.cyan,Thickness=1.5},board)
 local scale=make("UIScale",{Scale=1},board)
-make("TextLabel",{Name="TituloMap",Position=UDim2.fromOffset(12,7),Size=UDim2.new(1,-130,0,28),Text="MAP — CENAS",TextColor3=C.cyan,TextSize=16,Font=Enum.Font.GothamBold,TextXAlignment=Enum.TextXAlignment.Left,BackgroundTransparency=1},board)
-local search=make("TextBox",{Name="PesquisarMap",Position=UDim2.fromOffset(12,45),Size=UDim2.new(1,-24,0,34),Text="",PlaceholderText="Pesquisar pastas e objetos",ClearTextOnFocus=false,TextColor3=C.white,TextSize=13,BackgroundColor3=C.card,BorderSizePixel=0},board);round(search)
-local list=make("ScrollingFrame",{Name="ArvoreMap",Position=UDim2.fromOffset(12,91),Size=UDim2.new(1,-24,1,-191),BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=5,AutomaticCanvasSize=Enum.AutomaticSize.Y,CanvasSize=UDim2.fromOffset(0,0),ClipsDescendants=true},board)
+make("TextLabel",{Name="TituloMap",Position=UDim2.fromOffset(12,7),Size=UDim2.new(1,-130,0,28),Text="MAPA — CENAS",TextColor3=C.cyan,TextSize=16,Font=Enum.Font.GothamBold,TextXAlignment=Enum.TextXAlignment.Left,BackgroundTransparency=1},board)
+local mapsBar=make("ScrollingFrame",{Name="MapasBarra",Position=UDim2.fromOffset(12,38),Size=UDim2.new(1,-24,0,30),BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=3,AutomaticCanvasSize=Enum.AutomaticSize.X,CanvasSize=UDim2.fromOffset(0,0),ScrollingDirection=Enum.ScrollingDirection.X,ClipsDescendants=true},board)
+make("UIListLayout",{Padding=UDim.new(0,6),FillDirection=Enum.FillDirection.Horizontal,SortOrder=Enum.SortOrder.LayoutOrder,VerticalAlignment=Enum.VerticalAlignment.Center},mapsBar)
+local search=make("TextBox",{Name="PesquisarMap",Position=UDim2.fromOffset(12,74),Size=UDim2.new(1,-24,0,34),Text="",PlaceholderText="Pesquisar pastas e objetos",ClearTextOnFocus=false,TextColor3=C.white,TextSize=13,BackgroundColor3=C.card,BorderSizePixel=0},board);round(search)
+local list=make("ScrollingFrame",{Name="ArvoreMap",Position=UDim2.fromOffset(12,114),Size=UDim2.new(1,-24,1,-214),BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=5,AutomaticCanvasSize=Enum.AutomaticSize.Y,CanvasSize=UDim2.fromOffset(0,0),ClipsDescendants=true},board)
 make("UIListLayout",{Padding=UDim.new(0,4),SortOrder=Enum.SortOrder.LayoutOrder},list)
 local status=make("TextLabel",{Name="StatusMap",Position=UDim2.new(0,12,1,-94),Size=UDim2.new(1,-24,0,38),Text="",TextColor3=C.cyan,TextSize=12,TextWrapped=true,BackgroundTransparency=1},board)
-local data={pastas={}};local selected=nil;local expanded={};local busy=false;local modal=nil;local request=0
+local data={pastas={},mapas={}};local selected=nil;local expanded={};local busy=false;local modal=nil;local request=0
 local render=function() end
 local open=function() end
 local invoke=function() end
@@ -72,7 +74,7 @@ invoke=function(action,arg)
   if d.criado then selected=d.criado end
   if action=="salvar" and selected then expanded[selected]=true end
   render()
-  status.Text=action=="salvar" and "Cena salva na nuvem." or action=="carregar" and "Cena carregada — colisões preservadas." or action=="apagarCena" and "Cena atual apagada; pastas salvas preservadas." or "Pronto."
+  status.Text=action=="irMapa" and ("Viajando para "..tostring(d.nome or "o mapa").."…") or action=="salvar" and "Cena salva na nuvem." or action=="carregar" and "Cena carregada — colisões preservadas." or action=="apagarCena" and "Place limpa; pastas salvas preservadas." or "Pronto."
  end)
 end
 local function folderClick(f)
@@ -80,7 +82,26 @@ local function folderClick(f)
  if not f.salva then status.Text="Pasta selecionada. Use Salvar para guardar a cena atual.";return end
  confirm("Carregar mapa","Carregar “"..f.nome.."”? A cena atual será substituída. Salve antes se quiser preservá-la.",function() invoke("carregar",{id=f.id}) end)
 end
+local function desenharMapas()
+ for _,o in ipairs(mapsBar:GetChildren()) do if o:IsA("GuiObject") then o:Destroy() end end
+ for i,m in ipairs(data.mapas or {}) do
+  local atual=m.atual==true
+  local b=make("TextButton",{Name="MapaPlace_"..tostring(m.placeId),LayoutOrder=i,Size=UDim2.fromOffset(0,26),AutomaticSize=Enum.AutomaticSize.X,Text=m.nome,TextSize=12,Font=Enum.Font.GothamBold,TextColor3=atual and C.bg or C.white,BackgroundColor3=atual and C.cyan or C.card,BorderSizePixel=0,AutoButtonColor=false},mapsBar)
+  round(b)
+  local pad=make("UIPadding",{PaddingLeft=UDim.new(0,10),PaddingRight=UDim.new(0,10)},b)
+  if not atual then
+   b.Activated:Connect(function()
+    if busy then return end
+    confirm("Ir para "..m.nome,"A sala inteira (ate "..tostring(12).." jogadores) sera teleportada para “"..m.nome.."”. A cena atual e salva antes de sair.",function() invoke("irMapa",{placeId=m.placeId}) end)
+   end)
+  end
+ end
+ if #(data.mapas or {})==0 then
+  make("TextLabel",{LayoutOrder=1,Size=UDim2.fromOffset(200,26),Text="Nenhum mapa configurado",TextColor3=C.white,TextSize=12,BackgroundTransparency=1,TextXAlignment=Enum.TextXAlignment.Left},mapsBar)
+ end
+end
 render=function()
+ desenharMapas()
  for _,o in ipairs(list:GetChildren()) do if o:IsA("GuiObject") then o:Destroy() end end
  if selected then local exists=false;for _,f in ipairs(data.pastas or {}) do if f.id==selected then exists=true;break end end;if not exists then selected=nil end end
  local query=search.Text:lower();local byId={};local children={}
@@ -162,7 +183,7 @@ open=function(value)
   if seq~=request or not board.Visible then return end
   if not ok or type(d)~="table" then status.Text="Falha ao ler pastas.";return end
   if d.erro then status.Text=d.erro;return end
-  data=d;render();status.Text="Pastas de "..p.Name
+  data=d;render();status.Text="Mapa: "..tostring(d.mapaNome or "").." — pastas de "..p.Name
  end)
 end
 _G.Nexora_MapAbrir=open

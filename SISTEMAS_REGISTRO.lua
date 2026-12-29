@@ -1,4 +1,4 @@
--- Nexora V4.6 | evolução integrada da V4.2
+-- Nexora V1 Oficial 5.0.0 | evolução integrada da V4.2
 local S={}
 local ordem={id="ordem_paranormal_1",nome="Ordem Paranormal 1",schema=2,
  elementos={Morte=true,Sangue=true,Conhecimento=true,Energia=true},fichaModule="FichaRegras"}

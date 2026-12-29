@@ -6,7 +6,7 @@ while not NexoraRS:GetAttribute("NexoraPlace") and os.clock()-NexoraStart<30 do 
 if NexoraRS:GetAttribute("NexoraPlace")~="mesa" then return end
 while not NexoraPlayer:GetAttribute("NexoraSalaPronta") and os.clock()-NexoraStart<180 do task.wait(.1) end
 if not NexoraPlayer:GetAttribute("NexoraSalaPronta") then return end
--- Nexora V4.2 | LocalScript PistasGui em StarterPlayer > StarterPlayerScripts
+-- Nexora V1 Oficial 5.0.0 | LocalScript PistasGui em StarterPlayer > StarterPlayerScripts
 -- O examinador usa uma copia LOCAL em WorldModel. Nenhuma rotacao e enviada ao servidor.
 local Players=game:GetService("Players")
 local UIS=game:GetService("UserInputService")
@@ -43,7 +43,7 @@ local zoom=1
 local generation=0
 local restoreMouse=nil
 local buttons={}
-local cc=Color3.fromRGB(0,224,255)
+local cc=Color3.fromRGB(178,120,255)
 local function fechar()
  generation=generation+1;drag=nil
  if overlay then overlay:Destroy() end
@@ -61,10 +61,10 @@ local function render()
  local limiting=math.min(half,math.atan(math.tan(half)*aspect))
  local distance=(radius/math.sin(limiting))*1.12*zoom
  camera.CFrame=CFrame.lookAt(Vector3.new(0,0,math.max(.1,distance)),Vector3.new(0,0,0))
- for name,b in pairs(buttons) do b.BackgroundColor3=name==axis and Color3.fromRGB(20,92,116) or Color3.fromRGB(24,34,60) end
+ for name,b in pairs(buttons) do b.BackgroundColor3=name==axis and Color3.fromRGB(70,50,120) or Color3.fromRGB(36,31,64) end
 end
 local function button(parent,name,text,x,w,fn)
- local b=make("TextButton",{Name=name,Position=UDim2.new(x,0,1,-44),Size=UDim2.new(w,-4,0,32),Text=text,TextSize=12,TextColor3=Color3.fromRGB(235,243,255),BackgroundColor3=Color3.fromRGB(24,34,60),Font=Enum.Font.GothamBold,BorderSizePixel=0,ZIndex=905},parent)
+ local b=make("TextButton",{Name=name,Position=UDim2.new(x,0,1,-44),Size=UDim2.new(w,-4,0,32),Text=text,TextSize=12,TextColor3=Color3.fromRGB(235,243,255),BackgroundColor3=Color3.fromRGB(36,31,64),Font=Enum.Font.GothamBold,BorderSizePixel=0,ZIndex=905},parent)
  make("UICorner",{CornerRadius=UDim.new(0,7)},b);b.Activated:Connect(fn);return b
 end
 local function prepararFacesPista(clone)
@@ -105,15 +105,15 @@ local function abrir(m)
  restoreMouse={behavior=UIS.MouseBehavior,icon=UIS.MouseIconEnabled}
  UIS.MouseBehavior=Enum.MouseBehavior.Default;UIS.MouseIconEnabled=true
  _G.Nexora_PistaAberta=true
- overlay=make("TextButton",{Name="ExaminadorPista",Size=UDim2.fromScale(1,1),Text="",AutoButtonColor=false,BackgroundColor3=Color3.fromRGB(3,6,14),BackgroundTransparency=.12,BorderSizePixel=0,ZIndex=901},gui)
- local box=make("Frame",{Name="PistaPainel",AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Size=UDim2.new(1,-20,1,-20),BackgroundColor3=Color3.fromRGB(8,11,22),BorderSizePixel=0,ZIndex=902},overlay)
+ overlay=make("TextButton",{Name="ExaminadorPista",Size=UDim2.fromScale(1,1),Text="",AutoButtonColor=false,BackgroundColor3=Color3.fromRGB(4,3,10),BackgroundTransparency=.12,BorderSizePixel=0,ZIndex=901},gui)
+ local box=make("Frame",{Name="PistaPainel",AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Size=UDim2.new(1,-20,1,-20),BackgroundColor3=Color3.fromRGB(9,8,16),BorderSizePixel=0,ZIndex=902},overlay)
  make("UISizeConstraint",{MaxSize=Vector2.new(1100,820)},box)
  make("UICorner",{CornerRadius=UDim.new(0,12)},box)
  make("UIStroke",{Color=cc,Thickness=1.5},box)
  make("TextLabel",{Name="NomePista",Position=UDim2.fromOffset(14,10),Size=UDim2.new(1,-70,0,26),Text=m:GetAttribute("NomeToken") or source.Name,TextTruncate=Enum.TextTruncate.AtEnd,TextSize=17,Font=Enum.Font.GothamBold,TextColor3=cc,BackgroundTransparency=1,TextXAlignment=Enum.TextXAlignment.Left,ZIndex=904},box)
- local close=make("TextButton",{Name="FecharPista",Position=UDim2.new(1,-44,0,8),Size=UDim2.fromOffset(36,36),Text="X",TextSize=20,TextColor3=Color3.new(1,1,1),BackgroundColor3=Color3.fromRGB(24,34,60),BorderSizePixel=0,ZIndex=907},box)
+ local close=make("TextButton",{Name="FecharPista",Position=UDim2.new(1,-44,0,8),Size=UDim2.fromOffset(36,36),Text="X",TextSize=20,TextColor3=Color3.new(1,1,1),BackgroundColor3=Color3.fromRGB(36,31,64),BorderSizePixel=0,ZIndex=907},box)
  close.Activated:Connect(fechar)
- viewport=make("ViewportFrame",{Name="PistaViewport",Position=UDim2.fromOffset(10,46),Size=UDim2.new(1,-20,1,-104),BackgroundColor3=Color3.fromRGB(12,17,28),BorderSizePixel=0,Ambient=Color3.fromRGB(175,185,210),LightColor=Color3.fromRGB(255,244,225),LightDirection=Vector3.new(-1,-1,-.6),Active=true,ZIndex=903},box)
+ viewport=make("ViewportFrame",{Name="PistaViewport",Position=UDim2.fromOffset(10,46),Size=UDim2.new(1,-20,1,-104),BackgroundColor3=Color3.fromRGB(14,12,24),BorderSizePixel=0,Ambient=Color3.fromRGB(175,185,210),LightColor=Color3.fromRGB(255,244,225),LightDirection=Vector3.new(-1,-1,-.6),Active=true,ZIndex=903},box)
  local world=make("WorldModel",{Name="PistaMundoLocal"},viewport)
  model=source:Clone()
  prepararFacesPista(model)

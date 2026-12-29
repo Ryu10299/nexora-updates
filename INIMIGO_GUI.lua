@@ -22,7 +22,7 @@ if not rem then warn("[Nexora] InimigoGui: FichaServer indisponivel.");return en
 local get=rem:WaitForChild("InimigosDados",10)
 local control=rem:WaitForChild("InimigosControl",10)
 if not get or not get:IsA("RemoteFunction") or not control or not control:IsA("RemoteFunction") then warn("[Nexora] InimigoGui: atualize FichaServer para V4.2.");return end
-local C={bg=Color3.fromRGB(8,11,22),panel=Color3.fromRGB(13,19,34),card=Color3.fromRGB(23,33,58),cyan=Color3.fromRGB(0,224,255),white=Color3.fromRGB(232,240,255),red=Color3.fromRGB(255,84,112)}
+local C={bg=Color3.fromRGB(9,8,16),panel=Color3.fromRGB(17,15,30),card=Color3.fromRGB(33,29,58),cyan=Color3.fromRGB(178,120,255),white=Color3.fromRGB(240,236,255),red=Color3.fromRGB(255,96,120)}
 local function make(cl,props,parent)
  local o=Instance.new(cl)
  for k,v in pairs(props or {}) do o[k]=v end

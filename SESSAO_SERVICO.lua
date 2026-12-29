@@ -1,4 +1,4 @@
--- Nexora V4.6 | evolução integrada da V4.2
+-- Nexora V1 Oficial 5.0.0 | evolução integrada da V4.2
 local DS=game:GetService("DataStoreService")
 local MS=game:GetService("MemoryStoreService")
 local U=require(script.Parent.NexoraUtil)
@@ -55,6 +55,42 @@ function E.arrive(r,uid,token,job)
   local n=0;for _ in pairs(s.users) do n=n+1 end;if n>r.capacidade then error("Sala cheia.") end
   v.estado="online";v.job=job;v.expires=os.time()+C.PresenceSeconds;return s
  end,86400) end)
+end
+-- Transferencia de sala para outro mapa: todos recebem o mesmo ticket e o
+-- assento fica pendente; a instancia antiga nao libera essas vagas.
+function E.transfer(rid,uids,placeId)
+ local token=U.id();local now=os.time()
+ U.retry(function() return seats:UpdateAsync(rid,function(old)
+  local s=prune(old,now)
+  for _,uid in ipairs(uids) do
+   local k=tostring(uid);local v=s.users[k]
+   if not v or v.estado~="online" or v.expires<=now then error("Jogador sem presenca confirmada na mesa.") end
+   v.estado="pendente";v.token=token;v.job=nil;v.kind="transfer";v.proof=placeId;v.expires=now+C.SeatSeconds
+  end
+  return s
+ end,86400) end)
+ return token
+end
+-- Desfaz uma transferencia que nem chegou a ser enviada.
+function E.cancelTransfer(rid,uids,job)
+ local now=os.time()
+ U.retry(function() return seats:UpdateAsync(rid,function(old)
+  local s=prune(old,now)
+  for _,uid in ipairs(uids) do
+   local v=s.users[tostring(uid)]
+   if v and v.estado=="pendente" and v.kind=="transfer" then
+    v.estado="online";v.job=job;v.expires=now+C.PresenceSeconds
+   end
+  end
+  return s
+ end,86400) end)
+end
+-- Libera o lease da instancia que esta saindo para o mapa de destino.
+function E.relinquish(rid,job)
+ return U.retry(function() return E.root(rid):UpdateAsync("state",function(old)
+  if not old or old.writer~=job then return old end
+  old.writer=nil;old.expires=0;return old
+ end) end)
 end
 function E.release(rid,uid,token,job)
  return U.retry(function() return seats:UpdateAsync(rid,function(old)
