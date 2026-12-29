@@ -3,7 +3,13 @@ local NexoraContexto=require(script.Parent:WaitForChild("SalaContexto"))
 local NexoraConfig=require(script.Parent:WaitForChild("NexoraConfig"))
 if not NexoraConfig.ehPlaceMesa(game.PlaceId) then return end
 NexoraContexto.wait()
--- Nexora V1 Oficial 5.0.0 - pacote completo
+-- Nexora V1.1 Oficial 5.1.0 - pacote completo
+-- Ficha Universal ainda e um sistema placeholder (ficha generica vem depois):
+-- nenhuma ficha de Ordem Paranormal e criada neste sistema.
+if NexoraContexto.room.sistema~="ordem_paranormal_1" then
+ print("[Nexora] FichaServer: sistema "..tostring(NexoraContexto.room.sistema).." (placeholder, sem ficha ativa).")
+ return
+end
 --[[
 TIPO: Script
 ONDE: ServerScriptService
@@ -628,6 +634,8 @@ end
 --==============================================================
 local function prepararJogador(p)
  if ehInimigo(p) then return end
+ -- V1.1: o Mestre nao tem ficha propria em nenhum sistema.
+ if p.UserId==NexoraContexto.room.dono then fichas[p]=nil;return end
 	if not NexoraContexto.authorize(p) or fichas[p] then return end
 	fichas[p] = novaFicha()
  carregandoFichas[p]=true
@@ -711,6 +719,8 @@ listar.OnServerInvoke=function(p)
 end
 pedirFicha.OnServerInvoke=function(p,id)
  if not NexoraContexto.authorize(p) then return {erro="Sala nao autorizada."} end
+ -- V1.1: o Mestre nao tem ficha propria; ele so ve/edita fichas dos Players e inimigos.
+ if mestre(p) and (id==nil or id==p.UserId) then return nil end
  local alvo=p
  if mestre(p) and id~=nil and id~=p.UserId then
   alvo=resolverAlvo(p,id)
@@ -726,6 +736,7 @@ end
 mudarFicha.OnServerEvent:Connect(function(p, campo, valor, id)
  if not NexoraContexto.authorize(p) then return end
  local autor=p
+ if mestre(p) and (id==nil or id==p.UserId) then return end -- Mestre nao tem ficha propria
  if mestre(p) and id~=nil and id~=p.UserId then p=resolverAlvo(autor,id) end
  if not p or (not ehInimigo(p) and not NexoraContexto.authorize(p)) then return end
  if not mestre(autor) and id and id~=autor.UserId then return end
@@ -746,6 +757,7 @@ local confirmarSave=garantir("ConfirmarSalvarFicha","RemoteFunction")
 local ultimoSave={}
 confirmarSave.OnServerInvoke=function(autor,id,campos)
  if not NexoraContexto.authorize(autor) then return {erro="Sala nao autorizada."} end
+ if mestre(autor) and (id==nil or id==autor.UserId) then return {erro="O Mestre nao tem ficha propria."} end
  local alvo=autor
  if mestre(autor) and id~=nil and id~=autor.UserId then alvo=resolverAlvo(autor,id)
  elseif id and id~=autor.UserId then return {erro="Ficha nao autorizada."} end
@@ -777,6 +789,7 @@ do
  testePericia.OnServerInvoke=function(autor,nome,id)
  if not NexoraContexto.authorize(autor) then return {erro="Sala nao autorizada."} end
   if type(nome)~="string" then return {erro="Perícia inválida."} end
+  if mestre(autor) and (id==nil or id==autor.UserId) then return {erro="O Mestre nao tem ficha propria."} end
   if nome=="Iniciativa" and turnosCarregando then return {erro="Combates ainda carregando. Tente novamente."} end
   local alvo=autor
   if mestre(autor) and id~=nil and id~=autor.UserId then alvo=resolverAlvo(autor,id)
@@ -804,6 +817,7 @@ end
 do
  local ultima={}
  local function alvoAutorizado(autor,id)
+  if mestre(autor) and (id==nil or id==autor.UserId) then return nil end -- Mestre nao tem ficha propria
   local alvo=autor
   if mestre(autor) and id~=nil and id~=autor.UserId then alvo=resolverAlvo(autor,id)
   elseif id and id~=autor.UserId then return nil end

@@ -3,7 +3,7 @@ local NexoraContexto=require(script.Parent:WaitForChild("SalaContexto"))
 local NexoraConfig=require(script.Parent:WaitForChild("NexoraConfig"))
 if not NexoraConfig.ehPlaceMesa(game.PlaceId) then return end
 NexoraContexto.wait()
--- Nexora V1 Oficial 5.0.0 | Script: MapServer em ServerScriptService
+-- Nexora V1.1 Oficial 5.1.0 | Script: MapServer em ServerScriptService
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local SS=game:GetService("ServerStorage")
@@ -31,6 +31,62 @@ local ctl=ensure(rem,"MapasControl","RemoteFunction")
 local notice=ensure(rem,"MapasAviso","RemoteEvent")
 local store
 store=NexoraContexto.store("cenas"..MAPA_NS)
+--==============================================================
+-- MAPAS: somente places chamadas "Mesa", "Mesa 2", "Mesa 3"...
+-- Fontes: place atual, MesaPlaceId, MapaPlaces do config e o registro da
+-- experiencia (cada servidor de uma place "Mesa N" se registra ao iniciar).
+--==============================================================
+local MapStore=DS:GetDataStore("Nexora_Mapas_v1")
+local function registrarPlaceAtual()
+ if not NexoraConfig.ehNomeMesa(NexoraConfig.nomeDaPlace(MAPA)) then return end
+ pcall(function()
+  MapStore:UpdateAsync("places",function(old)
+   local list=type(old)=="table" and old or {}
+   for _,v in ipairs(list) do if tonumber(v)==MAPA then return list end end
+   if #list>=30 then return list end
+   list[#list+1]=MAPA
+   return list
+  end)
+ end)
+end
+local function placesRegistradas()
+ local ok,list=pcall(function()
+  local opt=Instance.new("DataStoreGetOptions");opt.UseCache=false
+  return MapStore:GetAsync("places",opt)
+ end)
+ if ok and type(list)=="table" then return list end
+ return {}
+end
+local mapasCache=nil
+local function mapasDaSala()
+ if mapasCache and os.clock()-mapasCache.at<15 then return mapasCache.list end
+ local out={};local visto={}
+ local function add(id,forca)
+  id=tonumber(id)
+  if not id or id<=0 or visto[id] or id==NexoraConfig.LobbyPlaceId then return end
+  visto[id]=true
+  local nome=NexoraConfig.nomeDaPlace(id)
+  if (nome and NexoraConfig.ehNomeMesa(nome)) or forca then
+   out[#out+1]={placeId=id,nome=nome or "Mesa",atual=id==MAPA}
+  end
+ end
+ add(MAPA,true)
+ add(NexoraConfig.MesaPlaceId,true)
+ for _,m in ipairs(NexoraConfig.mapaLista()) do add(m.placeId,false) end
+ for _,id in ipairs(placesRegistradas()) do add(id,false) end
+ local function numero(m)
+  local n=m.nome:lower():match("^%s*mesa%s+(%d+)%s*$")
+  return tonumber(n) or 1
+ end
+ table.sort(out,function(a,b)
+  local na,nb=numero(a),numero(b)
+  if na~=nb then return na<nb end
+  return a.nome:lower()<b.nome:lower()
+ end)
+ mapasCache={at=os.clock(),list=out}
+ return out
+end
+task.spawn(function() registrarPlaceAtual() end)
 local Blocks=require(script.Parent.CenasArmazenamento)
 local banks={};local locks={};local last={};local sceneBusy=false
 local activeId=nil;local activeOwner=nil
@@ -80,9 +136,10 @@ local function view(p,b)
  local folders={}
  for _,f in ipairs(b.pastas) do table.insert(folders,{id=f.id,nome=f.nome,parent=f.parent,salva=f.cenaRev~=nil,itens=f.resumo or summaries(f.cena)}) end
  local mapas={}
- for _,m in ipairs(NexoraConfig.mapaLista()) do mapas[#mapas+1]={nome=m.nome,placeId=m.placeId,atual=m.placeId==MAPA,principal=m.principal==true} end
- local atual=NexoraConfig.mapaInfo(MAPA)
- return {pastas=folders,atual=activeOwner==p.UserId and activeId or nil,carregando=sceneBusy,owner=p.UserId,mapas=mapas,mapaAtual=MAPA,mapaNome=atual and atual.nome or "Mapa"}
+ for _,m in ipairs(mapasDaSala()) do mapas[#mapas+1]={nome=m.nome,placeId=m.placeId,atual=m.atual==true,principal=m.placeId==NexoraConfig.MesaPlaceId} end
+ local mapaNome="Mesa"
+ for _,m in ipairs(mapas) do if m.atual then mapaNome=m.nome end end
+ return {pastas=folders,atual=activeOwner==p.UserId and activeId or nil,carregando=sceneBusy,owner=p.UserId,mapas=mapas,mapaAtual=MAPA,mapaNome=mapaNome}
 end
 local function mirror(p,b)
  local name="UID_"..p.UserId
@@ -271,8 +328,9 @@ ctl.OnServerInvoke=function(p,action,arg)
   elseif action=="irMapa" then
    -- Leva a sala inteira (limite de 12) para outro mapa configurado.
    local dest=type(arg.placeId)=="number" and arg.placeId or tonumber(arg.placeId)
-   local info=dest and NexoraConfig.mapaInfo(dest)
-   if not info then error("Mapa nao configurado. Adicione a place em NEXORA_CONFIG.MapaPlaces.") end
+   local info=nil
+   for _,m in ipairs(mapasDaSala()) do if m.placeId==dest then info=m end end
+   if not info then error("Mapa indisponivel. So aparecem places chamadas Mesa, Mesa 2, Mesa 3...") end
    if dest==MAPA then error("A mesa ja esta neste mapa.") end
    if sceneBusy then error("Aguarde o carregamento terminar.") end
    if not recoveryReady then error("Mesa ainda restaurando. Aguarde.") end
@@ -327,7 +385,7 @@ ctl.OnServerInvoke=function(p,action,arg)
  return success and result or {erro=tostring(result)}
 end
 Players.PlayerRemoving:Connect(function(p) last[p]=nil end)
-print("[Nexora] MapServer V1 Oficial 5.0.0: cenas por usuário e por mapa, place limpa e troca de mapa.")
+print("[Nexora] MapServer V1.1 Oficial 5.1.0: cenas por usuario e por mapa, e secao de mapas (places Mesa).")
 
 -- Recuperacao da ultima cena confirmada, mesmo se o Mestre estiver offline.
 local liveBusy=false

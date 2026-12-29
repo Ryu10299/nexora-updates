@@ -1,4 +1,4 @@
--- Nexora V1 Oficial 5.0.0 | evolução integrada da V4.2
+-- Nexora V1.1 Oficial 5.1.0 | evolução integrada da V4.2
 local DS=game:GetService("DataStoreService")
 local Text=game:GetService("TextService")
 local TP=game:GetService("TeleportService")
@@ -68,7 +68,7 @@ function R.create(p,a)
  if #name<1 or #name>80 or not utf8.len(name) or name:find("%c") then error("Nome deve conter de 1 a 80 bytes, sem controles.") end
  if a.visibilidade~="Pública" and a.visibilidade~="Privada" then error("Escolha a visibilidade.") end
  if type(a.capacidade)~="number" or a.capacidade%1~=0 or a.capacidade<1 or a.capacidade>C.MaxPlayers then error("Capacidade deve ser inteira, de 1 a 12.") end
- if a.sistema~=C.SystemId then error("Selecione Ordem Paranormal 1.") end
+ if not S.get(a.sistema) then error("Selecione o sistema: Ordem Paranormal 1 ou Ficha Universal.") end
  local fingerprint=U.hash(name..a.visibilidade..a.capacidade..a.sistema)
  local id=U.id();local now=os.time()
  local op=U.retry(function() return requests:UpdateAsync(tostring(p.UserId),function(old)
@@ -127,7 +127,8 @@ function R.code(code)
  return R.get(id)
 end
 function R.card(r,online,uid)
- return {id=r.id,nome=r.nome,sistema="Ordem Paranormal 1",dono=r.dono,donoNome=r.donoNome,
+ local sis=S.get(r.sistema)
+ return {id=r.id,nome=r.nome,sistema=sis and sis.nome or "Ordem Paranormal 1",sistemaId=r.sistema,dono=r.dono,donoNome=r.donoNome,
   capacidade=r.capacidade,online=online,participantes=r.participantes,visibilidade=r.visibilidade,
   codigo=uid==r.dono and r.codigo or nil}
 end

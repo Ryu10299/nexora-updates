@@ -3,7 +3,7 @@ local NexoraContexto=require(script.Parent:WaitForChild("SalaContexto"))
 local NexoraConfig=require(script.Parent:WaitForChild("NexoraConfig"))
 if not NexoraConfig.ehPlaceMesa(game.PlaceId) then return end
 NexoraContexto.wait()
--- Nexora V1 Oficial 5.0.0 - pacote completo
+-- Nexora V1.1 Oficial 5.1.0 - pacote completo
 --[[
 TIPO: Script
 ONDE: ServerScriptService

@@ -6,7 +6,7 @@ while not NexoraRS:GetAttribute("NexoraPlace") and os.clock()-NexoraStart<30 do 
 if NexoraRS:GetAttribute("NexoraPlace")~="mesa" then return end
 while not NexoraPlayer:GetAttribute("NexoraSalaPronta") and os.clock()-NexoraStart<180 do task.wait(.1) end
 if not NexoraPlayer:GetAttribute("NexoraSalaPronta") then return end
--- Nexora V1 Oficial 5.0.0 | LocalScript MapGui em StarterPlayerScripts
+-- Nexora V1.1 Oficial 5.1.0 | LocalScript MapGui em StarterPlayerScripts
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local UIS=game:GetService("UserInputService")
@@ -28,14 +28,18 @@ local oldModal=pg:FindFirstChild("NexoraMapModalGui");if oldModal then oldModal:
 local modalGui=make("ScreenGui",{Name="NexoraMapModalGui",ResetOnSpawn=false,IgnoreGuiInset=true,DisplayOrder=600,ZIndexBehavior=Enum.ZIndexBehavior.Sibling},pg)
 local old=pg:FindFirstChild("NexoraMapGui");if old then old:Destroy() end
 local gui=make("ScreenGui",{Name="NexoraMapGui",ResetOnSpawn=false,IgnoreGuiInset=true,DisplayOrder=435,ZIndexBehavior=Enum.ZIndexBehavior.Sibling},pg)
-local board=make("Frame",{Name="BoardMap",AnchorPoint=Vector2.new(0,.5),Position=UDim2.new(0,12,.5,0),Size=UDim2.fromOffset(360,430),BackgroundColor3=C.bg,BorderSizePixel=0,Visible=false,Active=true,ClipsDescendants=true},gui);round(board)
+local board=make("Frame",{Name="BoardMap",AnchorPoint=Vector2.new(0,.5),Position=UDim2.new(0,12,.5,0),Size=UDim2.fromOffset(380,470),BackgroundColor3=C.bg,BorderSizePixel=0,Visible=false,Active=true,ClipsDescendants=true},gui);round(board)
 make("UIStroke",{Color=C.cyan,Thickness=1.5},board)
 local scale=make("UIScale",{Scale=1},board)
-make("TextLabel",{Name="TituloMap",Position=UDim2.fromOffset(12,7),Size=UDim2.new(1,-130,0,28),Text="MAPA — CENAS",TextColor3=C.cyan,TextSize=16,Font=Enum.Font.GothamBold,TextXAlignment=Enum.TextXAlignment.Left,BackgroundTransparency=1},board)
-local mapsBar=make("ScrollingFrame",{Name="MapasBarra",Position=UDim2.fromOffset(12,38),Size=UDim2.new(1,-24,0,30),BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=3,AutomaticCanvasSize=Enum.AutomaticSize.X,CanvasSize=UDim2.fromOffset(0,0),ScrollingDirection=Enum.ScrollingDirection.X,ClipsDescendants=true},board)
+make("TextLabel",{Name="TituloMap",Position=UDim2.fromOffset(12,7),Size=UDim2.new(1,-130,0,26),Text="MAPA",TextColor3=C.cyan,TextSize=16,Font=Enum.Font.GothamBold,TextXAlignment=Enum.TextXAlignment.Left,BackgroundTransparency=1},board)
+-- Secao 1: MAPAS (places chamadas Mesa, Mesa 2, Mesa 3...)
+make("TextLabel",{Name="RotuloMapas",Position=UDim2.fromOffset(12,36),Size=UDim2.new(1,-24,0,16),Text="MAPAS · PLACES MESA (sala inteira)",TextColor3=C.white,TextSize=11,Font=Enum.Font.GothamBold,TextTransparency=.15,TextXAlignment=Enum.TextXAlignment.Left,BackgroundTransparency=1},board)
+local mapsBar=make("ScrollingFrame",{Name="MapasBarra",Position=UDim2.fromOffset(12,56),Size=UDim2.new(1,-24,0,32),BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=3,AutomaticCanvasSize=Enum.AutomaticSize.X,CanvasSize=UDim2.fromOffset(0,0),ScrollingDirection=Enum.ScrollingDirection.X,ClipsDescendants=true},board)
 make("UIListLayout",{Padding=UDim.new(0,6),FillDirection=Enum.FillDirection.Horizontal,SortOrder=Enum.SortOrder.LayoutOrder,VerticalAlignment=Enum.VerticalAlignment.Center},mapsBar)
-local search=make("TextBox",{Name="PesquisarMap",Position=UDim2.fromOffset(12,74),Size=UDim2.new(1,-24,0,34),Text="",PlaceholderText="Pesquisar pastas e objetos",ClearTextOnFocus=false,TextColor3=C.white,TextSize=13,BackgroundColor3=C.card,BorderSizePixel=0},board);round(search)
-local list=make("ScrollingFrame",{Name="ArvoreMap",Position=UDim2.fromOffset(12,114),Size=UDim2.new(1,-24,1,-214),BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=5,AutomaticCanvasSize=Enum.AutomaticSize.Y,CanvasSize=UDim2.fromOffset(0,0),ClipsDescendants=true},board)
+-- Secao 2: CENAS (pastas salvas deste usuario neste mapa)
+make("TextLabel",{Name="RotuloCenas",Position=UDim2.fromOffset(12,94),Size=UDim2.new(1,-24,0,16),Text="CENAS · MINHAS PASTAS",TextColor3=C.white,TextSize=11,Font=Enum.Font.GothamBold,TextTransparency=.15,TextXAlignment=Enum.TextXAlignment.Left,BackgroundTransparency=1},board)
+local search=make("TextBox",{Name="PesquisarMap",Position=UDim2.fromOffset(12,114),Size=UDim2.new(1,-24,0,32),Text="",PlaceholderText="Pesquisar pastas e objetos",ClearTextOnFocus=false,TextColor3=C.white,TextSize=13,BackgroundColor3=C.card,BorderSizePixel=0},board);round(search)
+local list=make("ScrollingFrame",{Name="ArvoreMap",Position=UDim2.fromOffset(12,152),Size=UDim2.new(1,-24,1,-250),BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=5,AutomaticCanvasSize=Enum.AutomaticSize.Y,CanvasSize=UDim2.fromOffset(0,0),ClipsDescendants=true},board)
 make("UIListLayout",{Padding=UDim.new(0,4),SortOrder=Enum.SortOrder.LayoutOrder},list)
 local status=make("TextLabel",{Name="StatusMap",Position=UDim2.new(0,12,1,-94),Size=UDim2.new(1,-24,0,38),Text="",TextColor3=C.cyan,TextSize=12,TextWrapped=true,BackgroundTransparency=1},board)
 local data={pastas={},mapas={}};local selected=nil;local expanded={};local busy=false;local modal=nil;local request=0
@@ -96,8 +100,8 @@ local function desenharMapas()
    end)
   end
  end
- if #(data.mapas or {})==0 then
-  make("TextLabel",{LayoutOrder=1,Size=UDim2.fromOffset(200,26),Text="Nenhum mapa configurado",TextColor3=C.white,TextSize=12,BackgroundTransparency=1,TextXAlignment=Enum.TextXAlignment.Left},mapsBar)
+  if #(data.mapas or {})==0 then
+  make("TextLabel",{LayoutOrder=1,Size=UDim2.fromOffset(240,26),Text="Nenhuma place chamada Mesa, Mesa 2...",TextColor3=C.white,TextSize=12,BackgroundTransparency=1,TextXAlignment=Enum.TextXAlignment.Left},mapsBar)
  end
 end
 render=function()
@@ -154,7 +158,7 @@ local function newFolder()
  button(panel,"CriarPastaMapa","Criar",UDim2.new(0,14,1,-58),UDim2.new(.5,-21,0,42),function() if busy then return end;local name=field.Text;closeModal();invoke("criar",{nome=name,parent=selected}) end,92)
  button(panel,"CancelarPastaMapa","Cancelar",UDim2.new(.5,7,1,-58),UDim2.new(.5,-21,0,42),closeModal,92)
 end
-button(board,"RaizMap","Mapas",UDim2.new(1,-114,0,8),UDim2.fromOffset(66,28),function() selected=nil;render();status.Text="Raiz: novas pastas serão criadas aqui." end)
+button(board,"RaizMap","Raiz",UDim2.new(1,-114,0,8),UDim2.fromOffset(66,28),function() selected=nil;render();status.Text="Raiz: novas pastas serão criadas aqui." end)
 button(board,"FecharMap","X",UDim2.new(1,-40,0,8),UDim2.fromOffset(28,28),function() open(false) end)
 local footer={
  {"SalvarMapa","Salvar",function() if not selected then status.Text="Crie ou selecione uma pasta primeiro.";return end;invoke("salvar",{id=selected}) end},
@@ -168,7 +172,7 @@ local function layout()
  local vp=workspace.CurrentCamera and workspace.CurrentCamera.ViewportSize or Vector2.new(1280,720)
  local compact=vp.X<900 or vp.Y<620;local side=compact and 38 or 54
  icon.Size=UDim2.fromOffset(side,side);icon.Position=UDim2.new(1,-(compact and 10 or 14),0,(compact and 12 or 18)+5*(side+10))
- local w=math.min(360,math.max(280,vp.X-76));local h=math.min(430,math.max(220,vp.Y-124))
+ local w=math.min(380,math.max(280,vp.X-76));local h=math.min(470,math.max(240,vp.Y-124))
  board.Size=UDim2.fromOffset(w,h);scale.Scale=math.min(1,(vp.X-24)/w,(vp.Y-124)/h)
  icon.Visible=p:GetAttribute("NexoraPapel")=="Mestre"
  if not icon.Visible then board.Visible=false;closeModal() end

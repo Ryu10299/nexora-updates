@@ -6,7 +6,7 @@ while not NexoraRS:GetAttribute("NexoraPlace") and os.clock()-NexoraStart<30 do 
 if NexoraRS:GetAttribute("NexoraPlace")~="mesa" then return end
 while not NexoraPlayer:GetAttribute("NexoraSalaPronta") and os.clock()-NexoraStart<180 do task.wait(.1) end
 if not NexoraPlayer:GetAttribute("NexoraSalaPronta") then return end
--- Nexora V1 Oficial 5.0.0 | LocalScript PistasGui em StarterPlayer > StarterPlayerScripts
+-- Nexora V1.1 Oficial 5.1.0 | LocalScript PistasGui em StarterPlayer > StarterPlayerScripts
 -- O examinador usa uma copia LOCAL em WorldModel. Nenhuma rotacao e enviada ao servidor.
 local Players=game:GetService("Players")
 local UIS=game:GetService("UserInputService")

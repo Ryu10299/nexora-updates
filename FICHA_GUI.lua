@@ -6,7 +6,50 @@ while not NexoraRS:GetAttribute("NexoraPlace") and os.clock()-NexoraStart<30 do 
 if NexoraRS:GetAttribute("NexoraPlace")~="mesa" then return end
 while not NexoraPlayer:GetAttribute("NexoraSalaPronta") and os.clock()-NexoraStart<180 do task.wait(.1) end
 if not NexoraPlayer:GetAttribute("NexoraSalaPronta") then return end
--- Nexora V1 Oficial 5.0.0 - pacote completo
+-- Nexora V1.1 Oficial 5.1.0 - pacote completo
+-- Ficha Universal: sistema separado, ainda placeholder. Nao carrega a ficha de Ordem Paranormal.
+if NexoraPlayer:GetAttribute("NexoraSistema")~="ordem_paranormal_1" then
+ local pgU=NexoraPlayer:WaitForChild("PlayerGui")
+ local velho=pgU:FindFirstChild("NexoraFichaUniversalgui");if velho then velho:Destroy() end
+ local guiU=Instance.new("ScreenGui");guiU.Name="NexoraFichaUniversalgui";guiU.ResetOnSpawn=false;guiU.DisplayOrder=640;guiU.IgnoreGuiInset=true;guiU.Parent=pgU
+ local painelU=Instance.new("Frame");painelU.Name="PainelFichaUniversal";painelU.AnchorPoint=Vector2.new(.5,.5);painelU.Position=UDim2.fromScale(.5,.5)
+ painelU.Size=UDim2.new(1,-40,0,190);painelU.BackgroundColor3=Color3.fromRGB(17,15,30);painelU.BorderSizePixel=0;painelU.Visible=false;painelU.Parent=guiU
+ local limiteU=Instance.new("UISizeConstraint");limiteU.MaxSize=Vector2.new(380,190);limiteU.Parent=painelU
+ local cantoU=Instance.new("UICorner");cantoU.CornerRadius=UDim.new(0,10);cantoU.Parent=painelU
+ local tracoU=Instance.new("UIStroke");tracoU.Color=Color3.fromRGB(178,120,255);tracoU.Thickness=1.5;tracoU.Parent=painelU
+ local tituloU=Instance.new("TextLabel");tituloU.Position=UDim2.fromOffset(14,10);tituloU.Size=UDim2.new(1,-28,0,26);tituloU.Text="FICHA UNIVERSAL"
+ tituloU.TextColor3=Color3.fromRGB(178,120,255);tituloU.TextSize=16;tituloU.Font=Enum.Font.GothamBold;tituloU.TextXAlignment=Enum.TextXAlignment.Left;tituloU.BackgroundTransparency=1;tituloU.Parent=painelU
+ local textoU=Instance.new("TextLabel");textoU.Position=UDim2.fromOffset(14,42);textoU.Size=UDim2.new(1,-28,0,92);textoU.Text="Sistema em preparacao. A ficha generica (campos, barras e anotacoes) sera adicionada numa proxima atualizacao."
+ textoU.TextColor3=Color3.fromRGB(240,236,255);textoU.TextSize=13;textoU.TextWrapped=true;textoU.TextXAlignment=Enum.TextXAlignment.Left;textoU.TextYAlignment=Enum.TextYAlignment.Top;textoU.BackgroundTransparency=1;textoU.Parent=painelU
+ local fecharU=Instance.new("TextButton");fecharU.Position=UDim2.new(1,-42,0,8);fecharU.Size=UDim2.fromOffset(32,28);fecharU.Text="X";fecharU.TextSize=14;fecharU.Font=Enum.Font.GothamBold
+ fecharU.TextColor3=Color3.fromRGB(240,236,255);fecharU.BackgroundColor3=Color3.fromRGB(25,22,44);fecharU.BorderSizePixel=0;fecharU.Parent=painelU
+ local abertoU=false
+ local function aplicarU()
+  painelU.Visible=abertoU
+  local papelU=NexoraPlayer:GetAttribute("NexoraPapel")
+  if papelU=="Mestre" then
+   textoU.Text="Sistema em preparacao. O Mestre nao tem ficha propria: aqui voce vera e editara apenas as fichas dos Players quando a Ficha Universal for detalhada."
+  else
+   textoU.Text="Sistema em preparacao. Sua ficha da Ficha Universal (campos, barras e anotacoes) sera adicionada numa proxima atualizacao."
+  end
+ end
+ local function alternarU(valor)
+  if valor==nil then abertoU=not abertoU else abertoU=valor==true end
+  if abertoU and _G.Nexora_FecharBoards then _G.Nexora_FecharBoards("ficha") end
+  aplicarU()
+ end
+ fecharU.Activated:Connect(function() alternarU(false) end)
+ _G.Ordem_FichaAberta=function() return abertoU end
+ _G.Ordem_FichaAbrir=function() alternarU(nil) end
+ _G.Ordem_AlternarQuadro=function(valor) alternarU(valor) end
+ _G.Ordem_FecharTudo=function() alternarU(false) end
+ _G.Ordem_FichaLiberar=function() end
+ NexoraPlayer:GetAttributeChangedSignal("NexoraPapel"):Connect(function() if abertoU then aplicarU() end end)
+ aplicarU()
+ print("[Nexora] FichaGui V1.1: Ficha Universal (placeholder) pronta")
+ return
+end
+-- Nexora V1.1 Oficial 5.1.0 - pacote completo
 --[[
 TIPO: LocalScript
 ONDE: StarterPlayer > StarterPlayerScripts
@@ -2300,7 +2343,7 @@ mostrarLista=function()
  local r=remotes:WaitForChild("ListarFichas",10)
  local ok,lista=pcall(function() return r:InvokeServer() end)
  if not ok or type(lista)~="table" then log("nao foi possivel listar fichas: "..tostring(lista));criar("TextLabel",{Size=UDim2.new(1,0,0,50),Text="Servidor de fichas indisponivel. Confira o Output.",TextWrapped=true,TextColor3=COR.ruim,BackgroundTransparency=1},listaGui);return end
- table.insert(lista,1,{id=player.UserId,nome="Minha ficha",usuario=player.Name})
+ -- V1.1: o Mestre nao tem ficha propria; a lista mostra somente os Players.
  listaGui.CanvasSize=UDim2.fromOffset(0,math.max(40,#lista*56))
  if #lista==0 then criar("TextLabel",{Size=UDim2.new(1,0,0,40),Text="Nenhum Player no jogo",TextSize=12,TextColor3=COR.fraco,BackgroundTransparency=1},listaGui) end
  for i,item in ipairs(lista) do
@@ -2343,6 +2386,11 @@ Players.PlayerRemoving:Connect(function(p) if souMestre and aberto and (listaVis
 alvoFicha=player.UserId
 task.spawn(function()
 	while not player:GetAttribute("NexoraPapel") do task.wait(0.1) end
+ if player:GetAttribute("NexoraPapel")=="Mestre" then
+  souMestre=true
+  log("Mestre: sem ficha propria (V1.1)")
+  return
+ end
 
  local ok, d = pcall(function() return pedirFicha:InvokeServer(player.UserId) end)
 	if ok and type(d) == "table" then

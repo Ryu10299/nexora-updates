@@ -1,9 +1,9 @@
 {
   "product": "Nexora Tabletop",
-  "version": "5.0.0",
+  "version": "5.1.0",
   "channel": "oficial",
   "minimum_installer_version": "1.0.0",
-  "release_notes": "Nexora V1 Oficial 5.0.0 (base 4.8.3): nova estetica (obsidiana/violeta/dourado); Map agora lista varias places-mapas configuradas em NEXORA_CONFIG.MapaPlaces e leva a sala inteira (limite 12) para outro mapa, com retry e envio individual de reserva; cena salva por usuario por mapa (cada place tem seu banco de cenas) e restauracao sem repor tokens; place limpa: Apagar remove objetos, colisoes auxiliares e fontes de cena antigas, sem modelos presos; comandos da linha V1 Oficial: X deita o token, Ctrl+C/Ctrl+V duplica, limites 500 tokens / 350 modelos / 400 pistas.",
+  "release_notes": "Nexora V1.1 Oficial 5.1.0 (base 5.0.0): painel Map com DUAS secoes — Cenas/pastas (como antes) e Mapas, que lista SOMENTE places chamadas \"Mesa\", \"Mesa 2\", \"Mesa 3\"... e leva a sala inteira; uma place nova chamada Mesa N aparece sozinha depois de abrir nela uma vez com o pacote instalado. Privacidade: listas de modelos e pistas agora sao filtradas por usuario no servidor — players so veem tokens/modelos/pistas que eles mesmos criaram; o Mestre ve tudo; modelos do Mestre nao podem ser copiados por players. Sistemas: a ficha atual passa a se chamar Ordem Paranormal 1 e foi criada a Ficha Universal (placeholder). Ao criar mesa aparece 'Selecionar Sistema' com exatamente essas 2 opcoes (cada sistema = uma ficha). O Mestre nao tem ficha propria em nenhum sistema: ele ve/edita apenas fichas dos Players e inimigos.",
   "files": [
     {
       "name": "NEXORA_CONFIG",
@@ -251,5 +251,5 @@
       "target": "StarterPlayerScripts"
     }
   ],
-  "line": "V1 Oficial"
+  "line": "V1.1 Oficial"
 }

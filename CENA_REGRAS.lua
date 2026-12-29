@@ -1,4 +1,4 @@
--- Nexora V1 Oficial 5.0.0 | ModuleScript em ServerScriptService: CenaRegras
+-- Nexora V1.1 Oficial 5.1.0 | ModuleScript em ServerScriptService: CenaRegras
 -- Serializacao sem scripts; luzes e referencias internas preservadas.
 local Mesh=require(script.Parent:WaitForChild("MeshRegras"))
 local Base=require(script.Parent:WaitForChild("MapaBase"))

@@ -1,4 +1,4 @@
--- Nexora V1 Oficial 5.0.0 | lobby enxuto, tela cheia, 3 abas
+-- Nexora V1.1 Oficial 5.1.0 | lobby enxuto, tela cheia, 3 abas
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local Http=game:GetService("HttpService")
@@ -140,7 +140,7 @@ local function roomCard(r,mode)
   Font=Enum.Font.GothamBold,TextColor3=COR.branco,TextXAlignment=Enum.TextXAlignment.Left,
   TextTruncate=Enum.TextTruncate.AtEnd,BackgroundTransparency=1},card)
  local presenca=r.online~=nil and (r.online.."/"..r.capacidade) or "—/"..r.capacidade
- create("TextLabel",{Position=UDim2.fromOffset(12,33),Size=UDim2.new(1,-24,0,32),Text="Mestre: "..tostring(r.donoNome).."  •  "..presenca.."  •  "..tostring(r.visibilidade),
+ create("TextLabel",{Position=UDim2.fromOffset(12,33),Size=UDim2.new(1,-24,0,32),Text="Mestre: "..tostring(r.donoNome).."  •  "..presenca.."  •  "..tostring(r.visibilidade)..(r.sistema and ("  •  "..tostring(r.sistema)) or ""),
   TextSize=11,Font=Enum.Font.GothamMedium,TextColor3=COR.fraco,TextXAlignment=Enum.TextXAlignment.Left,TextWrapped=true,BackgroundTransparency=1},card)
  local y=UDim2.new(0,12,1,-(H+10))
  local cheia=r.online~=nil and r.online>=r.capacidade
@@ -158,19 +158,40 @@ local function showSalas()
  local d=call("publicas");if not d then return end
  local top=create("Frame",{Size=UDim2.new(1,-2,0,touch and 124 or 112),BackgroundColor3=COR.card,LayoutOrder=0},content);style(top,COR.ciano)
  label(top,"Criar uma mesa",26,COR.branco,16).Position=UDim2.fromOffset(14,10)
- label(top,"Você escolhe seu elemento dentro da mesa.",20,COR.fraco,12).Position=UDim2.fromOffset(14,36)
+ label(top,"Crie a mesa e escolha o sistema (ficha).",20,COR.fraco,12).Position=UDim2.fromOffset(14,36)
  local b=button(top,"Criar mesa",function()
-  local s=openModal("CRIAR MESA",touch and 330 or 300)
+  local s=openModal("CRIAR MESA",touch and 470 or 430)
   local nome=box(s,"Nome da mesa");nome.LayoutOrder=1
   local cap=box(s,"Vagas (1 a 12, contando você)","12");cap.LayoutOrder=2
+  -- V1.1: "Selecionar Sistema" com as opcoes do registro (Ordem Paranormal 1 / Ficha Universal).
+  local sistemas={{id="ordem_paranormal_1",nome="Ordem Paranormal 1"},{id="ficha_universal",nome="Ficha Universal"}}
+  local resp=call("sistemas")
+  if resp and type(resp.sistemas)=="table" and #resp.sistemas>0 then sistemas=resp.sistemas end
+  local sistema=sistemas[1].id
+  local alt=label(s,"Selecionar Sistema",22,COR.ciano,13);alt.LayoutOrder=3
+  local opcoes={}
+  local function pintarSistemas()
+   for id,bt in pairs(opcoes) do
+    local sel=id==sistema
+    bt.BackgroundColor3=sel and Color3.fromRGB(86,58,150) or COR.card
+    local st=bt:FindFirstChildOfClass("UIStroke");if st then st.Color=sel and COR.ciano or COR.borda;st.Thickness=sel and 2 or 1 end
+   end
+  end
+  local ordem=4
+  for _,sis in ipairs(sistemas) do
+   local id,nomeSis=sis.id,sis.nome
+   local bt=button(s,nomeSis,function() sistema=id;pintarSistemas() end)
+   bt.LayoutOrder=ordem;ordem=ordem+1;opcoes[id]=bt
+  end
+  pintarSistemas()
   local vis="Pública"
   local vb
-  vb=button(s,"Visibilidade: Pública",function() vis=vis=="Pública" and "Privada" or "Pública";vb.Text="Visibilidade: "..vis end);vb.LayoutOrder=3
+  vb=button(s,"Visibilidade: Pública",function() vis=vis=="Pública" and "Privada" or "Pública";vb.Text="Visibilidade: "..vis end);vb.LayoutOrder=ordem;ordem=ordem+1
   button(s,"Criar",function()
-   local d2=call("criar",{nome=nome.Text,visibilidade=vis,capacidade=tonumber(cap.Text),sistema="ordem_paranormal_1"})
+   local d2=call("criar",{nome=nome.Text,visibilidade=vis,capacidade=tonumber(cap.Text),sistema=sistema})
    if d2 and d2.sala then closeModal();selected=d2.sala;tab="campanhas";pintarAbas();showCampanhas() end
-  end,"primary").LayoutOrder=4
-  button(s,"Cancelar",closeModal).LayoutOrder=5
+  end,"primary").LayoutOrder=ordem;ordem=ordem+1
+  button(s,"Cancelar",closeModal).LayoutOrder=ordem
  end,"primary")
  b.Position=UDim2.fromOffset(14,touch and 62 or 58);b.Size=UDim2.new(.5,-20,0,H-2)
  local codigo=button(top,"Entrar por código",function()

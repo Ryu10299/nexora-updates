@@ -1,4 +1,4 @@
--- Nexora V1 Oficial 5.0.0 | visual azul-escuro/preto da base preservado
+-- Nexora V1.1 Oficial 5.1.0 | visual azul-escuro/preto da base preservado
 local RS=game:GetService("ReplicatedStorage")
 local Players=game:GetService("Players")
 local p=Players.LocalPlayer

@@ -1,30 +1,29 @@
-# nexora-updates — V1 Oficial (5.0.0)
+# Nexora V1.1 Oficial (5.1.0)
 
-Arquivos oficiais de atualização do Nexora Tabletop, linha **V1 Oficial**.
-A versão numérica continua em semver (`5.0.0`) para o instalador aceitar como atualização sobre a 4.8.3; o nome da linha é "V1 Oficial".
+Arquivos oficiais do Nexora Tabletop, linha **V1.1 Oficial** (semver 5.1.0, acima da 5.0.0 para o instalador aceitar como atualização).
 
 ## O que mudou nesta versão
-- Nova estética compartilhada (obsidiana, violeta e dourado) em todas as interfaces.
-- **Map com vários mapas (places)**: barra de mapas no topo do painel do Mestre. Cada item vem de `NEXORA_CONFIG.MapaPlaces`; clicar leva a sala inteira (limite de 12 jogadores) para a outra place, salvando a cena atual antes.
-- Teleporte em grupo com 3 tentativas em lote e, se preciso, envio individual; a sessão da sala é transferida (lease liberado e ticket único de transferência), funcionando em servidor reservado.
-- **Cena salva por usuário e por mapa**: cada place tem seu próprio banco de cenas e seu próprio tabuleiro; ao voltar, os tokens voltam na posição salva, sem reposicionar.
-- **Place limpa**: o botão Apagar remove objetos, colisões auxiliares, fontes de cena antigas e pedidos pendentes, sem deixar modelos presos.
-- Comandos da linha V1 Oficial: `X` deita o token de imagem (botão D no celular), `Ctrl+C` / `Ctrl+V` duplica o token ao lado, limites de 500 tokens, 350 modelos e 400 pistas por place.
+- **Painel Map com duas seções**: "CENAS · MINHAS PASTAS" (pastas/cenas, como antes) e "MAPAS · PLACES MESA".
+- A seção **MAPAS** lista **somente places chamadas `Mesa`, `Mesa 2`, `Mesa 3`...** (o nome real é consultado no Roblox). Clicar num mapa leva a sala inteira (até 12 jogadores) para lá, salvando a cena atual antes.
+- Place nova chamada `Mesa 3` aparece sozinha: basta abrir nela uma vez com o pacote instalado (o servidor dela se registra). `NEXORA_CONFIG.MapaPlaces` continua existindo como atalho garantido, agora com nome `Mesa N`.
+- **Privacidade**: os catálogos de modelos (`3DModelos`) e pistas (`Pistas`) agora são filtrados **no servidor** por dono. Player só vê/cria o que ele mesmo importou; o Mestre vê tudo. Player não consegue mais colocar no mapa um modelo importado pelo Mestre (spawn bloqueado no servidor).
+- **Sistemas**: a ficha atual passou a se chamar **Ordem Paranormal 1** e foi criada a **Ficha Universal** (placeholder: painel avisa que a ficha genérica vem depois). Ao criar uma mesa aparece **Selecionar Sistema** com exatamente 2 opções: Ordem Paranormal 1 / Ficha Universal.
+- **Mestre não tem ficha própria** em nenhum sistema: a lista de fichas do Mestre mostra só os Players (e inimigos da Ordem Paranormal 1); bloqueado no servidor criar/editar/rolar ficha do Mestre.
+- Versão renomeada para **V1.1 Oficial** (semver 5.1.0).
 
-## Como configurar os mapas extras
-Em `NEXORA_CONFIG.lua`:
+## Como os mapas "Mesa" funcionam
+1. Crie a place na mesma experiência e publique o pacote nela (instalador do Studio).
+2. Dê à place o nome exato `Mesa 3` (ou `Mesa 4`...).
+3. Abra a place uma vez (no Studio com API ligada ou publicada) para ela se registrar.
+4. No painel Map do Mestre, a place aparece na seção MAPAS. Se quiser garantir sem abrir antes, adicione o ID em `NEXORA_CONFIG.MapaPlaces`.
 
-```lua
-MapaPlaces={
-  {nome="Mansão", placeId=000000000000},
-  {nome="Floresta", placeId=000000000000},
-},
-```
+Outras regras:
+- Só aparecem places cujo nome seja `Mesa` ou `Mesa N` (N numérico). Outros nomes são ignorados.
+- A `MesaPlaceId` sempre aparece. O `LobbyPlaceId` nunca aparece.
+- O Registro usa o DataStore `Nexora_Mapas_v1` (chave `places`).
 
-- Todas as places precisam estar na **mesma experiência** e com este pacote instalado (o instalador do Studio já instala em todas as places da experiência).
-- A `MesaPlaceId` é o mapa principal e não precisa entrar na lista.
-- Place com ID 0, igual ao Lobby ou igual à Mesa é ignorada.
-
-## Observações
-- Testes feitos apenas fora do Roblox (sintaxe e simulação das regras de sessão/transferência). Não houve partida real em servidor público/privado, com dois PCs ou em dispositivo móvel.
-- Se a place de mapa não existir ou não estiver publicada na mesma experiência, o botão mostra erro e a sala continua onde está.
+## Observações e limitações
+- Validação feita apenas fora do Roblox (sintaxe de todos os arquivos e simulação das regras de sessão). **Não houve teste real no Roblox** — nem GPU/visual, nem mouse/toque, nem partida com dois PCs.
+- As listas de catálogo são filtradas no servidor. As pastas-fonte `3DModelos`/`Pistas` continuam no workspace (os clientes precisam delas para desenhar tokens/pistas colocadas no mapa) e seguem ocultas visualmente pelo cliente; um cliente modificado ainda poderia inspecioná-las. O bloqueio de spawn/cópia de modelo de outro dono é feito no servidor.
+- A Ficha Universal é um placeholder: sala criada com ela abre um painel informativo; a ficha genérica será detalhada em versão futura (o FichaServer não cria ficha de Ordem nesse sistema).
+- Nomes de arquivos e instâncias permanecem iguais aos da 5.0.0; basta substituir os 35 scripts pelos enviados no ZIP.

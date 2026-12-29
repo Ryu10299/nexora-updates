@@ -1,4 +1,4 @@
--- Nexora V1 Oficial 5.0.0 | evolução integrada da V4.2
+-- Nexora V1.1 Oficial 5.1.0 | evolução integrada da V4.2
 local TP=game:GetService("TeleportService")
 local Run=game:GetService("RunService")
 local Players=game:GetService("Players")

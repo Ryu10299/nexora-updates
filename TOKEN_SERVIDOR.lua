@@ -4,7 +4,7 @@ local NexoraConfig=require(script.Parent:WaitForChild("NexoraConfig"))
 local PLACE_NS=(game.PlaceId==NexoraConfig.MesaPlaceId) and "" or ("_m"..game.PlaceId) -- tabuleiro separado por mapa
 if not NexoraConfig.ehPlaceMesa(game.PlaceId) then return end
 NexoraContexto.wait()
--- Nexora V1 Oficial 5.0.0 - pacote completo
+-- Nexora V1.1 Oficial 5.1.0 - pacote completo
 --[[
 TIPO: Script
 ONDE: ServerScriptService
@@ -289,17 +289,24 @@ local function arquivarFonte(fonte,pista)
  end
  return novo
 end
-local function listaObjetos()
+-- V1.1: cada usuario ve apenas os modelos que ele mesmo importou (o Mestre ve todos).
+local function listaObjetos(p)
 	local out = {}
 	local pasta = pastaObjetos()
 	if not pasta then return out end
+ local mestre=ehMestre(p)
 	for _, c in ipairs(pasta:GetChildren()) do
 		if (c:IsA("Model") or c:IsA("BasePart")) and c:GetAttribute("CatalogoOculto")~=true then
-			table.insert(out, c.Name)
+   if mestre or tonumber(c:GetAttribute("CatalogoDono"))==p.UserId then table.insert(out, c.Name) end
 		end
 	end
 	table.sort(out)
 	return out
+end
+-- V1.1: o Mestre decide se um modelo importado pode ser usado/copiado por outro usuario.
+local function podeUsarModelo(p,original)
+ if ehMestre(p) then return true end
+ return tonumber(original:GetAttribute("CatalogoDono"))==p.UserId
 end
 
 --==============================================================
@@ -665,9 +672,9 @@ local function dadosDe(p)
 		extras = b.extras,
 		pastas = b.pastas,
 		mapa = b.mapa,
-  pistas = b.pistas,
+  pistas = ehMestre(p) and b.pistas or {},
   cores = b.cores,
-		objetos = listaObjetos(),
+		objetos = listaObjetos(p),
 	}
 end
 
@@ -852,6 +859,7 @@ local function colocar(p,acao,a,b,c)
   if not pasta:FindFirstChild(nome):IsA("BasePart") and not pasta:FindFirstChild(nome):FindFirstChildWhichIsA("BasePart",true) then return end
 		local original=pasta:FindFirstChild(nome)
   if original:GetAttribute("CatalogoOculto")==true then return end
+  if not podeUsarModelo(p,original) then pecaAviso:FireClient(p,{erro="Este modelo pertence ao Mestre."});return end
   local ok,cf,size=pcall(function() if original:IsA("BasePart") then return original.CFrame,original.Size end return original:GetBoundingBox() end)
   local m=spawnSeguro(p,"obj",nome,pos,ok and size.X or PECA_W,ok and size.Y or PECA_H,ok and size.Z or nil)
   if m and ok then m:SetAttribute("D",size.Z) end

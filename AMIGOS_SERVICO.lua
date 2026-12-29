@@ -1,4 +1,4 @@
--- Nexora V1 Oficial 5.0.0 | evolução integrada da V4.2
+-- Nexora V1.1 Oficial 5.1.0 | evolução integrada da V4.2
 local Players=game:GetService("Players")
 local DS=game:GetService("DataStoreService")
 local U=require(script.Parent.NexoraUtil)
