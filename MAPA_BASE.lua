@@ -1,4 +1,4 @@
--- Nexora V1.1 Oficial 5.1.0 | ModuleScript MapaBase em ServerScriptService
+-- Nexora V1.2 Oficial 5.2.1 | ModuleScript MapaBase em ServerScriptService
 -- Template/spawn permanentes: nao entram em cenas nem sao apagados.
 local B={}
 local Players=game:GetService("Players")

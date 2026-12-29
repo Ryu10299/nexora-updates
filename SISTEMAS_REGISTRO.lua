@@ -1,4 +1,4 @@
--- Nexora V1.1 Oficial 5.1.0 | registro de sistemas (cada sistema = uma ficha)
+-- Nexora V1.2 Oficial 5.2.1 | registro de sistemas (cada sistema = uma ficha)
 -- Cada sala escolhe "Selecionar Sistema" na criacao: Ordem Paranormal 1 ou Ficha Universal.
 local S={}
 local ordem={id="ordem_paranormal_1",nome="Ordem Paranormal 1",schema=2,

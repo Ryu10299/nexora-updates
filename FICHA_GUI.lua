@@ -6,50 +6,425 @@ while not NexoraRS:GetAttribute("NexoraPlace") and os.clock()-NexoraStart<30 do 
 if NexoraRS:GetAttribute("NexoraPlace")~="mesa" then return end
 while not NexoraPlayer:GetAttribute("NexoraSalaPronta") and os.clock()-NexoraStart<180 do task.wait(.1) end
 if not NexoraPlayer:GetAttribute("NexoraSalaPronta") then return end
--- Nexora V1.1 Oficial 5.1.0 - pacote completo
--- Ficha Universal: sistema separado, ainda placeholder. Nao carrega a ficha de Ordem Paranormal.
+-- Nexora V1.2 Oficial 5.2.1 - pacote completo
+-- Ficha Universal tem interface propria (FichaUniversalGui); este arquivo e so Ordem Paranormal 1.
 if NexoraPlayer:GetAttribute("NexoraSistema")~="ordem_paranormal_1" then
- local pgU=NexoraPlayer:WaitForChild("PlayerGui")
- local velho=pgU:FindFirstChild("NexoraFichaUniversalgui");if velho then velho:Destroy() end
- local guiU=Instance.new("ScreenGui");guiU.Name="NexoraFichaUniversalgui";guiU.ResetOnSpawn=false;guiU.DisplayOrder=640;guiU.IgnoreGuiInset=true;guiU.Parent=pgU
- local painelU=Instance.new("Frame");painelU.Name="PainelFichaUniversal";painelU.AnchorPoint=Vector2.new(.5,.5);painelU.Position=UDim2.fromScale(.5,.5)
- painelU.Size=UDim2.new(1,-40,0,190);painelU.BackgroundColor3=Color3.fromRGB(17,15,30);painelU.BorderSizePixel=0;painelU.Visible=false;painelU.Parent=guiU
- local limiteU=Instance.new("UISizeConstraint");limiteU.MaxSize=Vector2.new(380,190);limiteU.Parent=painelU
- local cantoU=Instance.new("UICorner");cantoU.CornerRadius=UDim.new(0,10);cantoU.Parent=painelU
- local tracoU=Instance.new("UIStroke");tracoU.Color=Color3.fromRGB(178,120,255);tracoU.Thickness=1.5;tracoU.Parent=painelU
- local tituloU=Instance.new("TextLabel");tituloU.Position=UDim2.fromOffset(14,10);tituloU.Size=UDim2.new(1,-28,0,26);tituloU.Text="FICHA UNIVERSAL"
- tituloU.TextColor3=Color3.fromRGB(178,120,255);tituloU.TextSize=16;tituloU.Font=Enum.Font.GothamBold;tituloU.TextXAlignment=Enum.TextXAlignment.Left;tituloU.BackgroundTransparency=1;tituloU.Parent=painelU
- local textoU=Instance.new("TextLabel");textoU.Position=UDim2.fromOffset(14,42);textoU.Size=UDim2.new(1,-28,0,92);textoU.Text="Sistema em preparacao. A ficha generica (campos, barras e anotacoes) sera adicionada numa proxima atualizacao."
- textoU.TextColor3=Color3.fromRGB(240,236,255);textoU.TextSize=13;textoU.TextWrapped=true;textoU.TextXAlignment=Enum.TextXAlignment.Left;textoU.TextYAlignment=Enum.TextYAlignment.Top;textoU.BackgroundTransparency=1;textoU.Parent=painelU
- local fecharU=Instance.new("TextButton");fecharU.Position=UDim2.new(1,-42,0,8);fecharU.Size=UDim2.fromOffset(32,28);fecharU.Text="X";fecharU.TextSize=14;fecharU.Font=Enum.Font.GothamBold
- fecharU.TextColor3=Color3.fromRGB(240,236,255);fecharU.BackgroundColor3=Color3.fromRGB(25,22,44);fecharU.BorderSizePixel=0;fecharU.Parent=painelU
- local abertoU=false
- local function aplicarU()
-  painelU.Visible=abertoU
-  local papelU=NexoraPlayer:GetAttribute("NexoraPapel")
-  if papelU=="Mestre" then
-   textoU.Text="Sistema em preparacao. O Mestre nao tem ficha propria: aqui voce vera e editara apenas as fichas dos Players quando a Ficha Universal for detalhada."
-  else
-   textoU.Text="Sistema em preparacao. Sua ficha da Ficha Universal (campos, barras e anotacoes) sera adicionada numa proxima atualizacao."
+ -- Ficha Universal (V1.2.1): embutida aqui para o plugin nao precisar de arquivo novo.
+ -- Se sobrou o LocalScript antigo "FichaUniversalGui" (pacote 5.2.0), ele e desligado para nao rodar duas vezes.
+ do
+  local psLegado=NexoraPlayer:FindFirstChild("PlayerScripts")
+  local velho=psLegado and psLegado:FindFirstChild("FichaUniversalGui")
+  if velho and velho:IsA("LocalScript") then
+   warn("[Nexora] LocalScript antigo FichaUniversalGui encontrado e desligado: a Ficha Universal agora vem dentro do FichaGui. Pode apagar esse LocalScript.")
+   pcall(function() velho.Disabled=true;velho:Destroy() end)
   end
  end
- local function alternarU(valor)
-  if valor==nil then abertoU=not abertoU else abertoU=valor==true end
-  if abertoU and _G.Nexora_FecharBoards then _G.Nexora_FecharBoards("ficha") end
-  aplicarU()
+ do
+  local p=NexoraPlayer
+
+local Players=game:GetService("Players")
+local UIS=game:GetService("UserInputService")
+local pg=p:WaitForChild("PlayerGui")
+local rem=NexoraRS:WaitForChild("OrdemRemotes",25)
+if not rem then return end
+local dadosRF=rem:WaitForChild("FUnivDados",20)
+local ctlRF=rem:WaitForChild("FUnivControl",20)
+local avisoRE=rem:WaitForChild("FUnivAviso",20)
+if not (dadosRF and ctlRF and avisoRE) then return end
+
+local COR={bg=Color3.fromRGB(9,8,16),painel=Color3.fromRGB(17,15,30),card=Color3.fromRGB(25,22,44),card2=Color3.fromRGB(33,29,58),
+ borda=Color3.fromRGB(66,54,112),ciano=Color3.fromRGB(178,120,255),dourado=Color3.fromRGB(245,190,95),branco=Color3.fromRGB(240,236,255),
+ fraco=Color3.fromRGB(160,150,196),ruim=Color3.fromRGB(255,96,120),ok=Color3.fromRGB(80,225,170)}
+
+local velho=pg:FindFirstChild("NexoraFUnivGui");if velho then velho:Destroy() end
+local function ui(classe,props,pai)
+ local o=Instance.new(classe)
+ for k,v in pairs(props or {}) do o[k]=v end
+ if pai then o.Parent=pai end
+ return o
+end
+local function canto(o,r) ui("UICorner",{CornerRadius=UDim.new(0,r or 8)},o) end
+
+local gui=ui("ScreenGui",{Name="NexoraFUnivGui",ResetOnSpawn=false,IgnoreGuiInset=true,DisplayOrder=620,ZIndexBehavior=Enum.ZIndexBehavior.Sibling},pg)
+local board=ui("Frame",{Name="BoardFUniv",AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Size=UDim2.new(1,-20,1,-40),BackgroundColor3=COR.bg,BorderSizePixel=0,Visible=false,Active=true,ClipsDescendants=true},gui)
+canto(board,12)
+ui("UISizeConstraint",{MaxSize=Vector2.new(760,620)},board)
+ui("UIStroke",{Color=COR.ciano,Thickness=1.5},board)
+local titulo=ui("TextLabel",{Name="TituloFUniv",Position=UDim2.fromOffset(14,10),Size=UDim2.new(1,-60,0,26),Text="FICHA UNIVERSAL",TextColor3=COR.ciano,TextSize=16,Font=Enum.Font.GothamBold,TextXAlignment=Enum.TextXAlignment.Left,BackgroundTransparency=1},board)
+local sub=ui("TextLabel",{Name="SubFUniv",Position=UDim2.fromOffset(14,34),Size=UDim2.new(1,-60,0,14),Text="",TextColor3=COR.fraco,TextSize=11,Font=Enum.Font.GothamMedium,TextXAlignment=Enum.TextXAlignment.Left,BackgroundTransparency=1},board)
+local fechar=ui("TextButton",{Name="FecharFUniv",Position=UDim2.new(1,-40,0,10),Size=UDim2.fromOffset(28,28),Text="X",TextColor3=COR.branco,TextSize=14,Font=Enum.Font.GothamBold,BackgroundColor3=COR.card,BorderSizePixel=0},board);canto(fechar,6)
+local editar=ui("TextButton",{Name="EditarFichaUniv",Position=UDim2.new(1,-142,1,-44),Size=UDim2.fromOffset(128,32),Text="Editar Ficha",TextColor3=COR.branco,TextSize=12,Font=Enum.Font.GothamBold,BackgroundColor3=COR.card,BorderSizePixel=0,Visible=false},board);canto(editar,7)
+ui("UIStroke",{Color=COR.ciano,Thickness=1},editar)
+local status=ui("TextLabel",{Name="StatusFUniv",Position=UDim2.new(0,14,1,-44),Size=UDim2.new(1,-164,0,32),Text="",TextColor3=COR.fraco,TextSize=11,TextWrapped=true,TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Center,BackgroundTransparency=1},board)
+local corpo=ui("ScrollingFrame",{Name="CorpoFUniv",Position=UDim2.fromOffset(12,54),Size=UDim2.new(1,-24,1,-106),BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=5,AutomaticCanvasSize=Enum.AutomaticSize.Y,CanvasSize=UDim2.fromOffset(0,0),ClipsDescendants=true},board)
+ui("UIListLayout",{Padding=UDim.new(0,6),SortOrder=Enum.SortOrder.LayoutOrder},corpo)
+
+local souMestre=p:GetAttribute("NexoraPapel")=="Mestre"
+local aberto=false;local modo="ficha";local listaTipo="players";local editando=false
+local escopo="proprio";local alvoId=p.UserId;local ficha=nil;local lista={players={},inimigos={}};local ordemUI=0
+local render,abrirLista,abrirFicha
+
+local function proximo() ordemUI=ordemUI+1;return ordemUI end
+local function limparCorpo() for _,o in ipairs(corpo:GetChildren()) do if not o:IsA("UIListLayout") then o:Destroy() end end;ordemUI=0 end
+local function aviso(txt,cor) status.Text=txt;status.TextColor3=cor or COR.fraco end
+local function chamar(acao,t)
+ local ok,r=pcall(function() return ctlRF:InvokeServer(acao,t) end)
+ if not ok or type(r)~="table" then return {erro="Falha de conexao."} end
+ return r
+end
+local function pedirDados(acao,t)
+ local ok,r=pcall(function() return dadosRF:InvokeServer(acao,t) end)
+ if not ok or type(r)~="table" then return {erro="Falha de conexao."} end
+ return r
+end
+local function botao(pai,texto,pos,size,fn,z)
+ local b=ui("TextButton",{Text=texto,Position=pos,Size=size,BackgroundColor3=COR.card,TextColor3=COR.branco,TextSize=12,Font=Enum.Font.GothamBold,BorderSizePixel=0,AutoButtonColor=false,ZIndex=z or 3,TextTruncate=Enum.TextTruncate.AtEnd},pai)
+ canto(b,6);b.Activated:Connect(fn);return b
+end
+local function caixa(pai,texto,pos,size,editavel,confirmar,placeholder)
+ local t=ui("TextBox",{Text=tostring(texto or ""),Position=pos,Size=size,TextEditable=editavel==true,ClearTextOnFocus=false,TextColor3=COR.branco,TextSize=12,
+  Font=Enum.Font.GothamMedium,BackgroundColor3=COR.card,BackgroundTransparency=editavel and 0 or 1,BorderSizePixel=0,TextXAlignment=Enum.TextXAlignment.Left,
+  PlaceholderText=placeholder or "",PlaceholderColor3=COR.fraco,ClipsDescendants=true},pai)
+ canto(t,6)
+ if editavel then ui("UIPadding",{PaddingLeft=UDim.new(0,6),PaddingRight=UDim.new(0,6)},t) end
+ if editavel then t.FocusLost:Connect(function() local v=t.Text;if confirmar then confirmar(v) end end) end
+ return t
+end
+local function linha(h,ordem)
+ local f=ui("Frame",{Size=UDim2.new(1,-8,0,h),BackgroundColor3=COR.painel,BorderSizePixel=0,LayoutOrder=ordem},corpo)
+ canto(f,8);return f
+end
+local function secaoTitulo(texto)
+ return ui("TextLabel",{Size=UDim2.new(1,-8,0,20),Text=texto,TextColor3=COR.ciano,TextSize=12,Font=Enum.Font.GothamBold,TextXAlignment=Enum.TextXAlignment.Left,BackgroundTransparency=1,LayoutOrder=proximo()},corpo)
+end
+local function copiarT(t)
+ if type(t)~="table" then return t end
+ local r={};for k,v in pairs(t) do r[k]=copiarT(v) end;return r
+end
+local function enviarItem(tipo,item)
+ local r=chamar("item",{escopo=escopo,alvo=alvoId,tipo=tipo,dados=item})
+ if r.erro then aviso(r.erro,COR.ruim);return end
+ if r.ficha then ficha=r.ficha end
+ aviso("Salvo.",COR.ok);render()
+end
+local function atualizarItem(tipo,item,campo,valor)
+ local novo=copiarT(item);novo[campo]=valor;enviarItem(tipo,novo)
+end
+local function removerItem(tipo,id)
+ local r=chamar("remover",{escopo=escopo,alvo=alvoId,tipo=tipo,id=id})
+ if r.erro then aviso(r.erro,COR.ruim);return end
+ if r.ficha then ficha=r.ficha end
+ aviso("Removido.",COR.ok);render()
+end
+local function rolar(tipo,id,nivel)
+ local r=chamar("rolar",{escopo=escopo,alvo=alvoId,tipo=tipo,id=id,nivel=nivel})
+ if r.erro then aviso(r.erro,COR.ruim);return end
+ local x=r.resultado
+ if type(x)=="table" then aviso(tostring(x.titulo or "").." → "..tostring(x.total)..(x.detalhe and ("  ("..tostring(x.detalhe)..")") or ""),COR.dourado) end
+end
+
+local function podeApagar(item)
+ if not editando then return false end
+ if escopo=="proprio" and item.origem=="modelo" then return false end
+ return true
+end
+local function podeEditarCampos(item)
+ if editando then return true end
+ return false
+end
+
+local nomesAtrib={}
+local function nomeAtributo(id)
+ for _,a in ipairs(ficha and ficha.atributos or {}) do if a.id==id then return a.nome end end
+ return "—"
+end
+local function nomePericia(id)
+ for _,x in ipairs(ficha and ficha.pericias or {}) do if x.id==id then return x.nome end end
+ return "—"
+end
+local function ciclarAtributo(item)
+ local lista2=ficha and ficha.atributos or {}
+ if #lista2==0 then aviso("Adicione um atributo antes.",COR.ruim);return end
+ local atual=0
+ for i,a in ipairs(lista2) do if a.id==item.atributo then atual=i end end
+ local prox=lista2[atual%#lista2+1]
+ atualizarItem("pericia",item,"atributo",prox.id)
+end
+local function ciclarPericia(item)
+ local lista2=ficha and ficha.pericias or {}
+ local atual=0
+ for i,x in ipairs(lista2) do if x.id==item.pericia then atual=i end end
+ local prox=lista2[atual%#lista2+1]
+ atualizarItem("magia",item,"pericia",prox and prox.id or "")
+end
+
+--==============================================================
+-- DIALOGO DE NOVO ITEM
+--==============================================================
+local function dialogoItem(tipo)
+ local campos
+ if tipo=="barra" then campos={{"nome","Nome da barra",""},{"max","Máximo","10"}}
+ elseif tipo=="atributo" then campos={{"nome","Nome do atributo",""},{"valor","Valor","0"}}
+ elseif tipo=="pericia" then campos={{"nome","Nome da perícia",""},{"bonus","Bônus","0"}}
+ elseif tipo=="habilidade" then campos={{"nome","Nome da habilidade",""},{"desc","Descrição",""}}
+ else campos={{"nome","Nome da magia",""},{"elemento","Elemento",""},{"dano","Dano (ex: 2d6+1)",""}} end
+ local overlay=ui("TextButton",{Size=UDim2.fromScale(1,1),BackgroundColor3=Color3.new(0,0,0),BackgroundTransparency=.45,Text="",AutoButtonColor=false,ZIndex=90},gui)
+ local painel=ui("Frame",{AnchorPoint=Vector2.new(.5,.5),Position=UDim2.fromScale(.5,.5),Size=UDim2.new(1,-60,0,90+#campos*50),BackgroundColor3=COR.painel,BorderSizePixel=0,ZIndex=91},overlay)
+ canto(painel,10)
+ ui("UISizeConstraint",{MaxSize=Vector2.new(420,400)},painel)
+ ui("TextLabel",{Position=UDim2.fromOffset(14,10),Size=UDim2.new(1,-28,0,24),Text="NOVO: "..tipo:upper(),TextColor3=COR.ciano,TextSize=14,Font=Enum.Font.GothamBold,BackgroundTransparency=1,ZIndex=92},painel)
+ local caixas={}
+ for i,c in ipairs(campos) do
+  local lbl=ui("TextLabel",{Position=UDim2.fromOffset(14,34+(i-1)*50),Size=UDim2.new(1,-28,0,14),Text=c[2],TextColor3=COR.fraco,TextSize=10,Font=Enum.Font.GothamMedium,BackgroundTransparency=1,TextXAlignment=Enum.TextXAlignment.Left,ZIndex=92},painel)
+  local t=ui("TextBox",{Position=UDim2.fromOffset(14,50+(i-1)*50),Size=UDim2.new(1,-28,0,30),Text="",ClearTextOnFocus=false,TextColor3=COR.branco,TextSize=12,Font=Enum.Font.GothamMedium,BackgroundColor3=COR.card,BorderSizePixel=0,ZIndex=92},painel)
+  canto(t,6);caixas[c[1]]=t
  end
- fecharU.Activated:Connect(function() alternarU(false) end)
- _G.Ordem_FichaAberta=function() return abertoU end
- _G.Ordem_FichaAbrir=function() alternarU(nil) end
- _G.Ordem_AlternarQuadro=function(valor) alternarU(valor) end
- _G.Ordem_FecharTudo=function() alternarU(false) end
- _G.Ordem_FichaLiberar=function() end
- NexoraPlayer:GetAttributeChangedSignal("NexoraPapel"):Connect(function() if abertoU then aplicarU() end end)
- aplicarU()
- print("[Nexora] FichaGui V1.1: Ficha Universal (placeholder) pronta")
+ local function fecharD() overlay:Destroy() end
+ botao(painel,"Adicionar",UDim2.new(0,14,1,-48),UDim2.new(.5,-21,0,36),function()
+  local d={}
+  for _,c in ipairs(campos) do d[c[1]]=caixas[c[1]].Text end
+  if tipo=="pericia" and ficha and ficha.atributos and ficha.atributos[1] then d.atributo=ficha.atributos[1].id end
+  fecharD()
+  enviarItem(tipo,d)
+ end,92)
+ botao(painel,"Cancelar",UDim2.new(.5,7,1,-48),UDim2.new(.5,-21,0,36),fecharD,92)
+end
+
+--==============================================================
+-- RENDER DA FICHA
+--==============================================================
+local function renderBarra(item)
+ local r=linha(40,proximo())
+ caixa(r,item.nome,UDim2.fromOffset(6,5),UDim2.new(.40,-12,0,30),podeEditarCampos(item),function(v) atualizarItem("barra",item,"nome",v) end,"Nome")
+ botao(r,"−",UDim2.new(.40,0,0,5),UDim2.fromOffset(26,30),function() local n=copiarT(item);n.atual=math.max(0,(tonumber(item.atual) or 0)-1);enviarItem("barra",n) end)
+ caixa(r,item.atual,UDim2.new(.40,30,0,5),UDim2.new(.16,-36,0,30),true,function(v) atualizarItem("barra",item,"atual",tonumber(v) or 0) end)
+ ui("TextLabel",{Position=UDim2.new(.56,-4,0,5),Size=UDim2.fromOffset(10,30),Text="/",TextColor3=COR.fraco,TextSize=13,BackgroundTransparency=1},r)
+ caixa(r,item.max,UDim2.new(.56,10,0,5),UDim2.new(.16,-14,0,30),podeEditarCampos(item),function(v) atualizarItem("barra",item,"max",tonumber(v) or 0) end)
+ botao(r,"+",UDim2.new(.72,0,0,5),UDim2.fromOffset(26,30),function() local n=copiarT(item);n.atual=math.min(tonumber(item.max) or 0,(tonumber(item.atual) or 0)+1);enviarItem("barra",n) end)
+ if podeApagar(item) then botao(r,"x",UDim2.new(1,-34,0,5),UDim2.fromOffset(28,30),function() removerItem("barra",item.id) end) end
+ return r
+end
+local function renderAtributo(item)
+ local r=linha(38,proximo())
+ caixa(r,item.nome,UDim2.fromOffset(6,4),UDim2.new(.55,-12,0,30),podeEditarCampos(item),function(v) atualizarItem("atributo",item,"nome",v) end,"Atributo")
+ caixa(r,item.valor,UDim2.new(.55,0,0,4),UDim2.new(.18,0,0,30),podeEditarCampos(item),function(v) atualizarItem("atributo",item,"valor",tonumber(v) or 0) end)
+ if podeApagar(item) then botao(r,"x",UDim2.new(1,-34,0,4),UDim2.fromOffset(28,30),function() removerItem("atributo",item.id) end) end
+ return r
+end
+local function renderPericia(item)
+ local r=linha(38,proximo())
+ caixa(r,item.nome,UDim2.fromOffset(6,4),UDim2.new(.30,-12,0,30),podeEditarCampos(item),function(v) atualizarItem("pericia",item,"nome",v) end,"Perícia")
+ local ab=botao(r,nomeAtributo(item.atributo),UDim2.new(.30,0,0,4),UDim2.new(.20,-4,0,30),function() if podeEditarCampos(item) or editando then ciclarAtributo(item) end end)
+ ab.TextColor3=COR.ciano
+ local bx=ui("TextBox",{Position=UDim2.new(.50,4,0,4),Size=UDim2.new(.10,-4,0,30),Text=tostring(item.bonus or 0),TextEditable=podeEditarCampos(item),ClearTextOnFocus=false,TextColor3=COR.branco,TextSize=12,Font=Enum.Font.GothamMedium,BackgroundColor3=COR.card,BackgroundTransparency=podeEditarCampos(item) and 0 or 1,BorderSizePixel=0,TextXAlignment=Enum.TextXAlignment.Center},r);canto(bx,6)
+ if podeEditarCampos(item) then bx.FocusLost:Connect(function() atualizarItem("pericia",item,"bonus",tonumber(bx.Text) or 0) end) end
+ botao(r,"Rolar",UDim2.new(.60,0,0,4),UDim2.new(.22,-6,0,30),function() rolar("pericia",item.id) end).TextColor3=COR.dourado
+ if podeApagar(item) then botao(r,"x",UDim2.new(1,-34,0,4),UDim2.fromOffset(28,30),function() removerItem("pericia",item.id) end) end
+ return r
+end
+local function renderHabilidade(item)
+ local r=linha(88,proximo())
+ caixa(r,item.nome,UDim2.fromOffset(6,4),UDim2.new(1,-44,0,28),podeEditarCampos(item),function(v) atualizarItem("habilidade",item,"nome",v) end,"Habilidade")
+ local d=ui("TextBox",{Position=UDim2.fromOffset(6,36),Size=UDim2.new(1,-12,0,46),Text=tostring(item.desc or ""),TextEditable=podeEditarCampos(item),ClearTextOnFocus=false,TextColor3=COR.branco,TextSize=11,Font=Enum.Font.GothamMedium,BackgroundColor3=COR.card,BackgroundTransparency=podeEditarCampos(item) and 0 or 1,BorderSizePixel=0,TextWrapped=true,MultiLine=true,TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,PlaceholderText="Descrição",PlaceholderColor3=COR.fraco},r);canto(d,6)
+ if podeEditarCampos(item) then d.FocusLost:Connect(function() atualizarItem("habilidade",item,"desc",d.Text) end) end
+ if podeApagar(item) then botao(r,"x",UDim2.new(1,-34,0,4),UDim2.fromOffset(28,28),function() removerItem("habilidade",item.id) end) end
+ return r
+end
+local function renderMagia(item)
+ local r=linha(150,proximo())
+ caixa(r,item.nome,UDim2.fromOffset(6,4),UDim2.new(1,-150,0,28),podeEditarCampos(item),function(v) atualizarItem("magia",item,"nome",v) end,"Magia")
+ local b1=botao(r,"Rolar",UDim2.new(1,-140,0,4),UDim2.fromOffset(52,28),function() rolar("magia",item.id) end);b1.TextColor3=COR.dourado
+ botao(r,"1",UDim2.new(1,-84,0,4),UDim2.fromOffset(20,28),function() rolar("magia",item.id,1) end)
+ botao(r,"2",UDim2.new(1,-60,0,4),UDim2.fromOffset(20,28),function() rolar("magia",item.id,2) end)
+ botao(r,"3",UDim2.new(1,-36,0,4),UDim2.fromOffset(20,28),function() rolar("magia",item.id,3) end)
+ if podeApagar(item) then botao(r,"x",UDim2.new(1,-60,0,36),UDim2.fromOffset(24,26),function() removerItem("magia",item.id) end) end
+ caixa(r,item.elemento,UDim2.fromOffset(6,36),UDim2.new(.22,-10,0,28),podeEditarCampos(item),function(v) atualizarItem("magia",item,"elemento",v) end,"Elemento")
+ local bxDano=caixa(r,item.dano,UDim2.new(.22,0,0,36),UDim2.new(.15,0,0,28),podeEditarCampos(item),function(v) atualizarItem("magia",item,"dano",v) end,"Dano")
+ local bd1=caixa(r,item.d1,UDim2.new(.37,0,0,36),UDim2.new(.115,0,0,28),podeEditarCampos(item),function(v) atualizarItem("magia",item,"d1",v) end,"Dano 1")
+ local bd2=caixa(r,item.d2,UDim2.new(.485,0,0,36),UDim2.new(.115,0,0,28),podeEditarCampos(item),function(v) atualizarItem("magia",item,"d2",v) end,"Dano 2")
+ local bd3=caixa(r,item.d3,UDim2.new(.60,0,0,36),UDim2.new(.115,0,0,28),podeEditarCampos(item),function(v) atualizarItem("magia",item,"d3",v) end,"Dano 3")
+ ui("TextLabel",{Position=UDim2.new(.72,0,0,36),Size=UDim2.new(.12,0,0,28),Text="Per. usada:",TextColor3=COR.fraco,TextSize=10,BackgroundTransparency=1},r)
+ local bp=botao(r,nomePericia(item.pericia),UDim2.new(.84,0,0,36),UDim2.new(.16,-6,0,28),function() if editando then ciclarPericia(item) end end);bp.TextColor3=COR.ciano;bp.TextSize=11
+ local d=ui("TextBox",{Position=UDim2.fromOffset(6,70),Size=UDim2.new(1,-12,0,72),Text=tostring(item.desc or ""),TextEditable=podeEditarCampos(item),ClearTextOnFocus=false,TextColor3=COR.branco,TextSize=11,Font=Enum.Font.GothamMedium,BackgroundColor3=COR.card,BackgroundTransparency=podeEditarCampos(item) and 0 or 1,BorderSizePixel=0,TextWrapped=true,MultiLine=true,TextXAlignment=Enum.TextXAlignment.Left,TextYAlignment=Enum.TextYAlignment.Top,PlaceholderText="Descrição",PlaceholderColor3=COR.fraco},r);canto(d,6)
+ if podeEditarCampos(item) then d.FocusLost:Connect(function() atualizarItem("magia",item,"desc",d.Text) end) end
+ return r
+end
+
+local function renderFicha()
+ limparCorpo()
+ if not ficha then return end
+ titulo.Text=ficha.nome or "Modelo"
+ if escopo=="modelo" then
+  sub.Text="MODELO: o que você adicionar aqui vale para todos os Players."
+ elseif escopo=="alvo" then
+  sub.Text="Ficha somente deste alvo. Alterações aqui não copiam para os outros."
+ else
+  sub.Text="Sua ficha. Você pode editar os valores e adicionar seus próprios itens."
+ end
+ editar.Visible=true
+ editar.Text=editando and "Concluir edição" or "Editar Ficha"
+ editar.BackgroundColor3=editando and Color3.fromRGB(86,58,150) or COR.card
+ -- Nome (primeiro, se houver)
+ if escopo~="modelo" then
+  local r=linha(38,proximo())
+  ui("TextLabel",{Position=UDim2.fromOffset(6,4),Size=UDim2.fromOffset(56,30),Text="Nome:",TextColor3=COR.fraco,TextSize=12,BackgroundTransparency=1},r)
+  caixa(r,ficha.nome,UDim2.fromOffset(60,4),UDim2.new(1,-66,0,30),podeEditarCampos(),function(v) local rr=chamar("nome",{escopo=escopo,alvo=alvoId,nome=v});if rr.erro then aviso(rr.erro,COR.ruim) elseif rr.ficha then ficha=rr.ficha;aviso("Salvo.",COR.ok);render() end end,"Nome")
+ end
+ secaoTitulo("BARRAS")
+ for _,item in ipairs(ficha.barras or {}) do renderBarra(item) end
+ if #(ficha.barras or {})==0 then ui("TextLabel",{Size=UDim2.new(1,-8,0,22),Text="Nenhuma barra. Use Editar Ficha.",TextColor3=COR.fraco,TextSize=11,BackgroundTransparency=1,LayoutOrder=proximo()},corpo) end
+ secaoTitulo("ATRIBUTOS")
+ for _,item in ipairs(ficha.atributos or {}) do renderAtributo(item) end
+ if #(ficha.atributos or {})==0 then ui("TextLabel",{Size=UDim2.new(1,-8,0,22),Text="Nenhum atributo. Use Editar Ficha.",TextColor3=COR.fraco,TextSize=11,BackgroundTransparency=1,LayoutOrder=proximo()},corpo) end
+ secaoTitulo("PERÍCIAS (ligadas a atributos)")
+ for _,item in ipairs(ficha.pericias or {}) do renderPericia(item) end
+ if #(ficha.pericias or {})==0 then ui("TextLabel",{Size=UDim2.new(1,-8,0,22),Text="Nenhuma perícia. Use Editar Ficha.",TextColor3=COR.fraco,TextSize=11,BackgroundTransparency=1,LayoutOrder=proximo()},corpo) end
+ secaoTitulo("HABILIDADES")
+ for _,item in ipairs(ficha.habilidades or {}) do renderHabilidade(item) end
+ if #(ficha.habilidades or {})==0 then ui("TextLabel",{Size=UDim2.new(1,-8,0,22),Text="Nenhuma habilidade. Use Editar Ficha.",TextColor3=COR.fraco,TextSize=11,BackgroundTransparency=1,LayoutOrder=proximo()},corpo) end
+ secaoTitulo("MAGIAS")
+ for _,item in ipairs(ficha.magias or {}) do renderMagia(item) end
+ if #(ficha.magias or {})==0 then ui("TextLabel",{Size=UDim2.new(1,-8,0,22),Text="Nenhuma magia. Use Editar Ficha.",TextColor3=COR.fraco,TextSize=11,BackgroundTransparency=1,LayoutOrder=proximo()},corpo) end
+ if editando then
+  local r=linha(40,proximo())
+  local w=.19
+  botao(r,"+ Barra",UDim2.new(0,4,0,5),UDim2.new(w,-6,0,30),function() dialogoItem("barra") end,4)
+  botao(r,"+ Atributo",UDim2.new(w,4,0,5),UDim2.new(w,-6,0,30),function() dialogoItem("atributo") end,4)
+  botao(r,"+ Perícia",UDim2.new(w*2,4,0,5),UDim2.new(w,-6,0,30),function() dialogoItem("pericia") end,4)
+  botao(r,"+ Habilidade",UDim2.new(w*3,4,0,5),UDim2.new(w,-6,0,30),function() dialogoItem("habilidade") end,4)
+  botao(r,"+ Magia",UDim2.new(w*4,4,0,5),UDim2.new(w,-6,0,30),function() dialogoItem("magia") end,4)
+ end
+end
+
+--==============================================================
+-- LISTAS (MESTRE)
+--==============================================================
+local function fetchLista()
+ local d=pedirDados("lista",{})
+ if d.erro then aviso(d.erro,COR.ruim);return false end
+ lista={players=d.players or {},inimigos=d.inimigos or {}}
+ return true
+end
+local function renderLista()
+ limparCorpo()
+ titulo.Text="FICHAS DA MESA"
+ sub.Text="Escolha um Player, um inimigo ou abra o modelo global."
+ editar.Visible=false
+ local top=linha(40,proximo())
+ botao(top,"Players",UDim2.new(0,4,0,5),UDim2.new(1/3,-6,0,30),function() listaTipo="players";fetchLista();render() end,4).TextColor3=listaTipo=="players" and COR.ciano or COR.branco
+ botao(top,"Inimigos",UDim2.new(1/3,4,0,5),UDim2.new(1/3,-6,0,30),function() listaTipo="inimigos";fetchLista();render() end,4).TextColor3=listaTipo=="inimigos" and COR.ciano or COR.branco
+ botao(top,"Modelo (todos)",UDim2.new(2/3,4,0,5),UDim2.new(1/3,-8,0,30),function() abrirFicha("modelo",nil) end,4).TextColor3=COR.dourado
+ if listaTipo=="inimigos" then
+  local r=linha(38,proximo())
+  botao(r,"+ Criar inimigo",UDim2.fromOffset(4,4),UDim2.new(1,-8,0,30),function()
+   local res=chamar("criarInimigo",{nome=""})
+   if res.erro then aviso(res.erro,COR.ruim);return end
+   fetchLista();if res.ficha then ficha=res.ficha;escopo="alvo";alvoId=res.ficha.alvo;modo="ficha";editando=false;render();aviso("Inimigo criado. Use Editar Ficha.",COR.ok) end
+  end)
+ end
+ local itens=listaTipo=="players" and lista.players or lista.inimigos
+ for _,it in ipairs(itens) do
+  local r=linha(38,proximo())
+  local b=botao(r,it.nome,UDim2.fromOffset(4,4),UDim2.new(1,-8,0,30),function() abrirFicha("alvo",it.id) end,3)
+  b.TextXAlignment=Enum.TextXAlignment.Left
+  if listaTipo=="inimigos" then
+   botao(r,"x",UDim2.new(1,-34,0,4),UDim2.fromOffset(28,30),function()
+    local res=chamar("excluirInimigo",{id=it.id});if res.erro then aviso(res.erro,COR.ruim);return end
+    fetchLista();render();aviso("Inimigo excluído.",COR.ok)
+   end)
+   b.Size=UDim2.new(1,-76,0,30)
+  end
+ end
+ if #itens==0 then
+  ui("TextLabel",{Size=UDim2.new(1,-8,0,30),Text=listaTipo=="players" and "Nenhum Player na sala agora." or "Nenhum inimigo. Use + Criar inimigo.",TextColor3=COR.fraco,TextSize=12,BackgroundTransparency=1,LayoutOrder=proximo()},corpo)
+ end
+ if listaTipo=="inimigos" then
+  ui("TextLabel",{Size=UDim2.new(1,-8,0,24),Text="Inimigos seguem o modelo da sala. Editar um inimigo não altera os Players.",TextColor3=COR.fraco,TextSize=11,TextWrapped=true,BackgroundTransparency=1,LayoutOrder=proximo()},corpo)
+ end
+end
+render=function()
+ if modo=="lista" then renderLista() else renderFicha() end
+end
+abrirFicha=function(esc,alv)
+ local d=pedirDados("ficha",{escopo=esc,alvo=alv})
+ if d.erro then aviso(d.erro,COR.ruim);return end
+ ficha=d;escopo=esc;alvoId=(esc=="proprio") and p.UserId or alv;modo="ficha";editando=false
+ board.Visible=true;aberto=true
+ render();aviso("",COR.fraco)
+end
+abrirLista=function(tipo)
+ if not souMestre then return end
+ listaTipo=tipo or "players";modo="lista";editando=false
+ board.Visible=true;aberto=true
+ fetchLista();render()
+end
+
+fechar.Activated:Connect(function() board.Visible=false;aberto=false;aviso("",COR.fraco) end)
+editar.Activated:Connect(function()
+ if modo~="ficha" then return end
+ editando=not editando
+ render()
+ if editando then aviso(escopo=="modelo" and "Editando o MODELO: tudo aqui aparece para todos os Players." or "Editando a ficha. Clique em Concluir edição para sair.",COR.dourado) end
+end)
+
+-- BOTOES: Fic (CLIMA_GUI chama _G) e Ini (rail da interface)
+local ini=ui("TextButton",{Name="BotaoIni",AnchorPoint=Vector2.new(1,0),Position=UDim2.new(1,-14,0,186),Size=UDim2.fromOffset(46,46),Text="Ini",TextColor3=COR.branco,TextSize=12,Font=Enum.Font.GothamBold,BackgroundColor3=COR.painel,BorderSizePixel=0,AutoButtonColor=false,ZIndex=10,Visible=false},gui)
+canto(ini,8)
+ui("UIStroke",{Color=COR.ciano,Thickness=1},ini)
+local function layout()
+ local cam=workspace.CurrentCamera;local vp=cam and cam.ViewportSize or Vector2.new(1280,720)
+ local compact=vp.X<900 or vp.Y<620;local lado=compact and 38 or 54;local marg=compact and 10 or 14;local topo=compact and 12 or 18
+ ini.Size=UDim2.fromOffset(lado,lado);ini.Position=UDim2.new(1,-marg,0,topo+4*(lado+10))
+ souMestre=p:GetAttribute("NexoraPapel")=="Mestre"
+ ini.Visible=souMestre
+ if not souMestre and modo=="lista" then board.Visible=false;aberto=false end
+end
+layout()
+if workspace.CurrentCamera then workspace.CurrentCamera:GetPropertyChangedSignal("ViewportSize"):Connect(layout) end
+p:GetAttributeChangedSignal("NexoraPapel"):Connect(layout)
+ini.Activated:Connect(function()
+ if board.Visible and modo=="lista" and listaTipo=="inimigos" then board.Visible=false;aberto=false;return end
+ abrirLista("inimigos")
+end)
+
+local function alternar(valor)
+ local abrir
+ if valor==nil then abrir=not aberto else abrir=valor==true end
+ if not abrir then board.Visible=false;aberto=false;return end
+ if _G.Nexora_FecharBoards then _G.Nexora_FecharBoards("ficha") end
+ if souMestre then abrirLista("players") else abrirFicha("proprio",p.UserId) end
+end
+_G.Ordem_FichaAberta=function() return aberto end
+_G.Ordem_FichaAbrir=function() alternar(nil) end
+_G.Ordem_AlternarQuadro=function(valor) alternar(valor) end
+_G.Ordem_FecharTudo=function() alternar(false) end
+_G.Ordem_FichaLiberar=function() end
+_G.Nexora_InimigosAbrir=function(valor)
+ if not souMestre then return end
+ if valor==false then board.Visible=false;aberto=false;return end
+ abrirLista("inimigos")
+end
+
+UIS.InputBegan:Connect(function(input,processado)
+ if not processado and input.KeyCode==Enum.KeyCode.Escape and board.Visible then board.Visible=false;aberto=false end
+end)
+avisoRE.OnClientEvent:Connect(function(d)
+ if type(d)=="table" and d.tipo=="mudou" and aberto and modo=="ficha" and board.Visible then
+  local res=pedirDados("ficha",{escopo=escopo,alvo=alvoId})
+  if not res.erro then ficha=res.ficha or res; render() end
+ end
+end)
+Players.PlayerRemoving:Connect(function(pl)
+ if souMestre and aberto and modo=="lista" then task.delay(.3,function() if board.Visible and modo=="lista" then fetchLista();render() end end) end
+ if souMestre and aberto and modo=="ficha" and alvoId==pl.UserId then abrirLista("players") end
+end)
+script.Destroying:Connect(function()
+ if _G.Ordem_FichaAbrir==alternar then _G.Ordem_FichaAbrir=nil end
+end)
+print("[Nexora] FichaUniversal (embutida) V1.2.1 pronta")
+ end
  return
 end
--- Nexora V1.1 Oficial 5.1.0 - pacote completo
 --[[
 TIPO: LocalScript
 ONDE: StarterPlayer > StarterPlayerScripts

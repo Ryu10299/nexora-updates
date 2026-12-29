@@ -1,4 +1,4 @@
--- Nexora V1.1 Oficial 5.1.0 - pacote completo
+-- Nexora V1.2 Oficial 5.2.1 - pacote completo
 --[[
 TIPO: ModuleScript
 ONDE: ReplicatedStorage

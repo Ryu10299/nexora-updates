@@ -6,7 +6,7 @@ while not NexoraRS:GetAttribute("NexoraPlace") and os.clock()-NexoraStart<30 do 
 if NexoraRS:GetAttribute("NexoraPlace")~="mesa" then return end
 while not NexoraPlayer:GetAttribute("NexoraSalaPronta") and os.clock()-NexoraStart<180 do task.wait(.1) end
 if not NexoraPlayer:GetAttribute("NexoraSalaPronta") then return end
--- Nexora V1.1 Oficial 5.1.0 | LocalScript MapGui em StarterPlayerScripts
+-- Nexora V1.2 Oficial 5.2.1 | LocalScript MapGui em StarterPlayerScripts
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local UIS=game:GetService("UserInputService")
@@ -31,7 +31,7 @@ local gui=make("ScreenGui",{Name="NexoraMapGui",ResetOnSpawn=false,IgnoreGuiInse
 local board=make("Frame",{Name="BoardMap",AnchorPoint=Vector2.new(0,.5),Position=UDim2.new(0,12,.5,0),Size=UDim2.fromOffset(380,470),BackgroundColor3=C.bg,BorderSizePixel=0,Visible=false,Active=true,ClipsDescendants=true},gui);round(board)
 make("UIStroke",{Color=C.cyan,Thickness=1.5},board)
 local scale=make("UIScale",{Scale=1},board)
-make("TextLabel",{Name="TituloMap",Position=UDim2.fromOffset(12,7),Size=UDim2.new(1,-130,0,26),Text="MAPA",TextColor3=C.cyan,TextSize=16,Font=Enum.Font.GothamBold,TextXAlignment=Enum.TextXAlignment.Left,BackgroundTransparency=1},board)
+make("TextLabel",{Name="TituloMap",Position=UDim2.fromOffset(12,7),Size=UDim2.new(1,-200,0,26),Text="MAPA",TextColor3=C.cyan,TextSize=16,Font=Enum.Font.GothamBold,TextXAlignment=Enum.TextXAlignment.Left,BackgroundTransparency=1},board)
 -- Secao 1: MAPAS (places chamadas Mesa, Mesa 2, Mesa 3...)
 make("TextLabel",{Name="RotuloMapas",Position=UDim2.fromOffset(12,36),Size=UDim2.new(1,-24,0,16),Text="MAPAS · PLACES MESA (sala inteira)",TextColor3=C.white,TextSize=11,Font=Enum.Font.GothamBold,TextTransparency=.15,TextXAlignment=Enum.TextXAlignment.Left,BackgroundTransparency=1},board)
 local mapsBar=make("ScrollingFrame",{Name="MapasBarra",Position=UDim2.fromOffset(12,56),Size=UDim2.new(1,-24,0,32),BackgroundTransparency=1,BorderSizePixel=0,ScrollBarThickness=3,AutomaticCanvasSize=Enum.AutomaticSize.X,CanvasSize=UDim2.fromOffset(0,0),ScrollingDirection=Enum.ScrollingDirection.X,ClipsDescendants=true},board)
@@ -158,7 +158,13 @@ local function newFolder()
  button(panel,"CriarPastaMapa","Criar",UDim2.new(0,14,1,-58),UDim2.new(.5,-21,0,42),function() if busy then return end;local name=field.Text;closeModal();invoke("criar",{nome=name,parent=selected}) end,92)
  button(panel,"CancelarPastaMapa","Cancelar",UDim2.new(.5,7,1,-58),UDim2.new(.5,-21,0,42),closeModal,92)
 end
-button(board,"RaizMap","Raiz",UDim2.new(1,-114,0,8),UDim2.fromOffset(66,28),function() selected=nil;render();status.Text="Raiz: novas pastas serão criadas aqui." end)
+button(board,"RaizMap","Raiz",UDim2.new(1,-116,0,8),UDim2.fromOffset(62,28),function() selected=nil;render();status.Text="Raiz: novas pastas serão criadas aqui." end)
+button(board,"AdicionarMapa","+ Mapa",UDim2.new(1,-190,0,8),UDim2.fromOffset(70,28),function()
+ local panel=box("Adicionar Mesa (place)","Informe o ID numerico da place chamada Mesa 2, Mesa 3... da mesma experiencia (com o pacote instalado).")
+ local field=make("TextBox",{Name="IdNovaMesa",Position=UDim2.fromOffset(14,106),Size=UDim2.new(1,-28,0,38),Text="",ClearTextOnFocus=false,PlaceholderText="ID da place (somente numeros)",TextColor3=C.white,TextSize=14,BackgroundColor3=C.card,BorderSizePixel=0,ZIndex=92},panel);round(field)
+ button(panel,"ConfirmarNovaMesa","Adicionar",UDim2.new(0,14,1,-58),UDim2.new(.5,-21,0,42),function() if busy then return end;local id=field.Text;closeModal();invoke("adicionarMapa",{placeId=id}) end,92)
+ button(panel,"CancelarNovaMesa","Cancelar",UDim2.new(.5,7,1,-58),UDim2.new(.5,-21,0,42),closeModal,92)
+end,4)
 button(board,"FecharMap","X",UDim2.new(1,-40,0,8),UDim2.fromOffset(28,28),function() open(false) end)
 local footer={
  {"SalvarMapa","Salvar",function() if not selected then status.Text="Crie ou selecione uma pasta primeiro.";return end;invoke("salvar",{id=selected}) end},

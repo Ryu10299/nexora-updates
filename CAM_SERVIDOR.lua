@@ -3,7 +3,7 @@ local NexoraContexto=require(script.Parent:WaitForChild("SalaContexto"))
 local NexoraConfig=require(script.Parent:WaitForChild("NexoraConfig"))
 if not NexoraConfig.ehPlaceMesa(game.PlaceId) then return end
 NexoraContexto.wait()
--- Nexora V1.1 Oficial 5.1.0 | Script: CamServer em ServerScriptService
+-- Nexora V1.2 Oficial 5.2.1 | Script: CamServer em ServerScriptService
 -- Permissoes e personagem no servidor; somente o Mestre lider envia o enquadramento.
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")

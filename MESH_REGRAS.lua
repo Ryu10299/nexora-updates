@@ -1,4 +1,4 @@
--- Nexora V1.1 Oficial 5.1.0 | ModuleScript MeshRegras em ServerScriptService
+-- Nexora V1.2 Oficial 5.2.1 | ModuleScript MeshRegras em ServerScriptService
 -- Conversao em copias; nao modifica nem remove Unions do Workspace.
 local M={}
 local Asset=game:GetService("AssetService")

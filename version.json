@@ -1,9 +1,10 @@
 {
   "product": "Nexora Tabletop",
-  "version": "5.1.0",
+  "version": "5.2.1",
   "channel": "oficial",
   "minimum_installer_version": "1.0.0",
-  "release_notes": "Nexora V1.1 Oficial 5.1.0 (base 5.0.0): painel Map com DUAS secoes — Cenas/pastas (como antes) e Mapas, que lista SOMENTE places chamadas \"Mesa\", \"Mesa 2\", \"Mesa 3\"... e leva a sala inteira; uma place nova chamada Mesa N aparece sozinha depois de abrir nela uma vez com o pacote instalado. Privacidade: listas de modelos e pistas agora sao filtradas por usuario no servidor — players so veem tokens/modelos/pistas que eles mesmos criaram; o Mestre ve tudo; modelos do Mestre nao podem ser copiados por players. Sistemas: a ficha atual passa a se chamar Ordem Paranormal 1 e foi criada a Ficha Universal (placeholder). Ao criar mesa aparece 'Selecionar Sistema' com exatamente essas 2 opcoes (cada sistema = uma ficha). O Mestre nao tem ficha propria em nenhum sistema: ele ve/edita apenas fichas dos Players e inimigos.",
+  "release_notes": "Nexora V1.2 Oficial 5.2.1: mesma V1.2 (Ficha Universal basica com barras, atributos, pericias ligadas a atributos, habilidades e magias com dano/elemento/descricao/dano 1-2-3 e pericia usada; 'Editar Ficha' com Modelo global para todos os Players e edicao por Player/inimigo; botao Ini do Mestre nos dois sistemas; 'Sistema' abrindo as 2 opcoes na criacao de mesa; mapas Mesa 2/3/4 sempre listados + '+ Mapa'; 'Importar V4.2' removido e Guide centralizado). Correcao de instalacao: NAO existe mais arquivo novo - a Ficha Universal foi embutida dentro do FichaServer e do FichaGui, entao o botao Atualizar do plugin instala tudo nos 35 scripts que ja existem (sem precisar criar FichaUniversalServer/FichaUniversalGui na mao). Se sobrou o Script/LocalScript antigo desses dois, o pacote desliga sozinho.",
+  "line": "V1.2 Oficial",
   "files": [
     {
       "name": "NEXORA_CONFIG",
@@ -250,6 +251,5 @@
       "type": "LocalScript",
       "target": "StarterPlayerScripts"
     }
-  ],
-  "line": "V1.1 Oficial"
+  ]
 }

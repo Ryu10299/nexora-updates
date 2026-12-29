@@ -1,4 +1,4 @@
--- Nexora V1.1 Oficial 5.1.0 | ModuleScript PistaImagem em ServerScriptService
+-- Nexora V1.2 Oficial 5.2.1 | ModuleScript PistaImagem em ServerScriptService
 -- Fonte fisica editavel: duas faces independentes em uma parte de 0.1 stud.
 local PistaImagem={}
 function PistaImagem.criar(nome,frente,tras)

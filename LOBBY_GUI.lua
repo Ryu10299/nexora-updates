@@ -1,4 +1,4 @@
--- Nexora V1.1 Oficial 5.1.0 | lobby enxuto, tela cheia, 3 abas
+-- Nexora V1.2 Oficial 5.2.1 | lobby enxuto, tela cheia, 3 abas
 local Players=game:GetService("Players")
 local RS=game:GetService("ReplicatedStorage")
 local Http=game:GetService("HttpService")
@@ -163,31 +163,47 @@ local function showSalas()
   local s=openModal("CRIAR MESA",touch and 470 or 430)
   local nome=box(s,"Nome da mesa");nome.LayoutOrder=1
   local cap=box(s,"Vagas (1 a 12, contando você)","12");cap.LayoutOrder=2
-  -- V1.1: "Selecionar Sistema" com as opcoes do registro (Ordem Paranormal 1 / Ficha Universal).
+  -- V1.2: clicar em "Sistema" abre as opcoes (Ordem Paranormal 1 / Ficha Universal).
   local sistemas={{id="ordem_paranormal_1",nome="Ordem Paranormal 1"},{id="ficha_universal",nome="Ficha Universal"}}
   local resp=call("sistemas")
   if resp and type(resp.sistemas)=="table" and #resp.sistemas>0 then sistemas=resp.sistemas end
-  local sistema=sistemas[1].id
-  local alt=label(s,"Selecionar Sistema",22,COR.ciano,13);alt.LayoutOrder=3
-  local opcoes={}
-  local function pintarSistemas()
-   for id,bt in pairs(opcoes) do
+  local sistema=nil
+  local rotuloSis="Sistema: (selecione)"
+  local menuSis
+  local btnSis
+  local function pintarSis()
+   btnSis.Text=rotuloSis..(menuSis and menuSis.Visible and "  ▲" or "  ▼")
+   if menuSis then menuSis.Size=UDim2.new(1,0,0,menuSis.Visible and (#sistemas*H+6) or 0) end
+  end
+  btnSis=button(s,"Sistema: (selecione)  ▼",function()
+   menuSis.Visible=not menuSis.Visible
+   pintarSis()
+  end);btnSis.LayoutOrder=3
+  menuSis=create("Frame",{Size=UDim2.new(1,0,0,0),BackgroundColor3=COR.painel,Visible=false,LayoutOrder=4},s)
+  style(menuSis)
+  local ops={}
+  local function pintarOps()
+   for id,bt in pairs(ops) do
     local sel=id==sistema
     bt.BackgroundColor3=sel and Color3.fromRGB(86,58,150) or COR.card
-    local st=bt:FindFirstChildOfClass("UIStroke");if st then st.Color=sel and COR.ciano or COR.borda;st.Thickness=sel and 2 or 1 end
+    local st=bt:FindFirstChildOfClass("UIStroke");if st then st.Color=sel and COR.ciano or COR.borda end
    end
   end
-  local ordem=4
-  for _,sis in ipairs(sistemas) do
+  for k,sis in ipairs(sistemas) do
    local id,nomeSis=sis.id,sis.nome
-   local bt=button(s,nomeSis,function() sistema=id;pintarSistemas() end)
-   bt.LayoutOrder=ordem;ordem=ordem+1;opcoes[id]=bt
+   local bt=button(menuSis,nomeSis,function()
+    sistema=id;rotuloSis="Sistema: "..nomeSis;menuSis.Visible=false;pintarSis();pintarOps()
+   end)
+   bt.Size=UDim2.new(1,-8,0,H-2);bt.Position=UDim2.fromOffset(4,4+(k-1)*H);bt.ZIndex=4
+   ops[id]=bt
   end
-  pintarSistemas()
+  pintarOps()
+  local ordem=5
   local vis="Pública"
   local vb
   vb=button(s,"Visibilidade: Pública",function() vis=vis=="Pública" and "Privada" or "Pública";vb.Text="Visibilidade: "..vis end);vb.LayoutOrder=ordem;ordem=ordem+1
   button(s,"Criar",function()
+   if not sistema then status("Selecione o Sistema (ficha) da mesa.",true);return end
    local d2=call("criar",{nome=nome.Text,visibilidade=vis,capacidade=tonumber(cap.Text),sistema=sistema})
    if d2 and d2.sala then closeModal();selected=d2.sala;tab="campanhas";pintarAbas();showCampanhas() end
   end,"primary").LayoutOrder=ordem;ordem=ordem+1

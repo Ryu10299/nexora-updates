@@ -3,11 +3,427 @@ local NexoraContexto=require(script.Parent:WaitForChild("SalaContexto"))
 local NexoraConfig=require(script.Parent:WaitForChild("NexoraConfig"))
 if not NexoraConfig.ehPlaceMesa(game.PlaceId) then return end
 NexoraContexto.wait()
--- Nexora V1.1 Oficial 5.1.0 - pacote completo
--- Ficha Universal ainda e um sistema placeholder (ficha generica vem depois):
+-- Nexora V1.2 Oficial 5.2.1 - pacote completo
+-- Ficha Universal (barras, atributos, pericias, habilidades, magias) roda na parte embutida abaixo;
 -- nenhuma ficha de Ordem Paranormal e criada neste sistema.
 if NexoraContexto.room.sistema~="ordem_paranormal_1" then
- print("[Nexora] FichaServer: sistema "..tostring(NexoraContexto.room.sistema).." (placeholder, sem ficha ativa).")
+ -- Ficha Universal (V1.2.1): embutida aqui para o plugin nao precisar de arquivo novo.
+ -- Se sobrou o Script antigo "FichaUniversalServer" (pacote 5.2.0), ele e desligado para nao rodar duas vezes.
+ do
+  local ss=game:GetService("ServerScriptService")
+  local velho=ss:FindFirstChild("FichaUniversalServer")
+  if velho and velho:IsA("Script") then
+   warn("[Nexora] Script antigo FichaUniversalServer encontrado e desligado: a Ficha Universal agora vem dentro do FichaServer. Pode apagar esse Script.")
+   pcall(function() velho.Disabled=true;velho:Destroy() end)
+  end
+ end
+ do
+
+local Players=game:GetService("Players")
+local RS=game:GetService("ReplicatedStorage")
+local Http=game:GetService("HttpService")
+
+local pasta=RS:FindFirstChild("OrdemRemotes")
+if not pasta then pasta=Instance.new("Folder");pasta.Name="OrdemRemotes";pasta.Parent=RS end
+local function garantir(nome,classe)
+ local r=pasta:FindFirstChild(nome)
+ if r and r.ClassName~=classe then r:Destroy();r=nil end
+ if not r then r=Instance.new(classe);r.Name=nome;r.Parent=pasta end
+ return r
+end
+local dadosRF=garantir("FUnivDados","RemoteFunction")
+local ctlRF=garantir("FUnivControl","RemoteFunction")
+local avisoRE=garantir("FUnivAviso","RemoteEvent")
+
+local store=nil
+pcall(function() store=NexoraContexto.store("fichauniversal") end)
+
+local LISTAS={"barras","atributos","pericias","habilidades","magias"}
+local TIPO={barra="barras",atributo="atributos",pericia="pericias",habilidade="habilidades",magia="magias"}
+local PREFIXO={barra="BR_",atributo="AT_",pericia="PE_",habilidade="HA_",magia="MA_"}
+local LIMITE={barras=30,atributos=20,pericias=80,habilidades=80,magias=80}
+local donoId=NexoraContexto.room.dono
+
+local function limpar(v,max)
+ if type(v)~="string" then return nil end
+ v=v:gsub("[%z\1-\31]"," ")
+ v=v:match("^%s*(.-)%s*$")
+ if #v>max then v=v:sub(1,max) end
+ return v
+end
+local function inteiro(v,min,max,def)
+ local n=tonumber(v)
+ if not n or n~=n then return def end
+ n=math.floor(n)
+ if n<min then n=min elseif n>max then n=max end
+ return n
+end
+local function copiar(t)
+ if type(t)~="table" then return t end
+ local r={}
+ for k,v in pairs(t) do r[k]=copiar(v) end
+ return r
+end
+local function novoId(tipo)
+ return PREFIXO[tipo]..string.sub(Http:GenerateGUID(false):gsub("-",""),1,10)
+end
+
+local function sanearItem(tipo,d,origem,id)
+ if type(d)~="table" then return nil end
+ local nome=limpar(d.nome,40)
+ if not nome or nome=="" then return nil end
+ origem=origem=="proprio" and "proprio" or "modelo"
+ if tipo=="barra" then
+  local max=inteiro(d.max,0,999999,0)
+  return {id=id or novoId(tipo),nome=nome,atual=inteiro(d.atual,0,max,max),max=max,origem=origem}
+ elseif tipo=="atributo" then
+  return {id=id or novoId(tipo),nome=nome,valor=inteiro(d.valor,-999,999,0),origem=origem}
+ elseif tipo=="pericia" then
+  return {id=id or novoId(tipo),nome=nome,atributo=limpar(tostring(d.atributo or ""),40) or "",bonus=inteiro(d.bonus,-999,999,0),origem=origem}
+ elseif tipo=="habilidade" then
+  return {id=id or novoId(tipo),nome=nome,desc=limpar(tostring(d.desc or ""),600) or "",origem=origem}
+ elseif tipo=="magia" then
+  return {id=id or novoId(tipo),nome=nome,elemento=limpar(tostring(d.elemento or ""),24) or "",
+   dano=limpar(tostring(d.dano or ""),20) or "",desc=limpar(tostring(d.desc or ""),600) or "",
+   d1=limpar(tostring(d.d1 or ""),20) or "",d2=limpar(tostring(d.d2 or ""),20) or "",d3=limpar(tostring(d.d3 or ""),20) or "",
+   pericia=limpar(tostring(d.pericia or ""),40) or "",origem=origem}
+ end
+ return nil
+end
+
+local modelo={barras={},atributos={},pericias={},habilidades={},magias={}}
+local fichas={}
+local inimigos={}
+local carregando={}
+
+local function novaFicha(nome)
+ local f={nome=nome or "Sem nome",barras={},atributos={},pericias={},habilidades={},magias={}}
+ for tipo,lista in pairs(TIPO) do
+  for _,it in ipairs(modelo[lista]) do
+   local c=sanearItem(tipo,it,"modelo",it.id)
+   if c then table.insert(f[lista],c) end
+  end
+ end
+ return f
+end
+
+local salvando={}
+local function agendarChave(chave,fn)
+ if salvando[chave] then salvando[chave].fn=fn;return end
+ salvando[chave]={fn=fn}
+ task.delay(1.2,function()
+  local item=salvando[chave]
+  if not item then return end
+  salvando[chave]=nil
+  if not store then return end
+  local ok,err=pcall(item.fn)
+  if not ok then warn("[Nexora FichaUniversal] nao salvou "..tostring(chave)..": "..tostring(err)) end
+ end)
+end
+local function salvarModelo() agendarChave("modelo",function() store:SetAsync("modelo",copiar(modelo)) end) end
+local function salvarFicha(p) local f=fichas[p];if not f then return end;agendarChave("ficha_"..p.UserId,function() store:SetAsync("ficha_"..p.UserId,copiar(f)) end) end
+local function salvarInimigos() agendarChave("inimigos",function() store:SetAsync("inimigos_"..tostring(donoId),copiar(inimigos)) end) end
+local function donoDe(f)
+ for p,x in pairs(fichas) do if x==f then return p end end
+ return nil
+end
+local function salvarAlvo(escopo,f)
+ if escopo=="modelo" then salvarModelo()
+ elseif type(f.id)=="string" then salvarInimigos()
+ else local d=donoDe(f);if d then salvarFicha(d) end end
+end
+
+local function mesclar(f,salvo)
+ if type(salvo)~="table" then return f end
+ if type(salvo.nome)=="string" and salvo.nome~="" then f.nome=salvo.nome:sub(1,40) end
+ for tipo,lista in pairs(TIPO) do
+  local porId={}
+  for _,it in ipairs(f[lista]) do porId[it.id]=it end
+  local listaSalva=type(salvo[lista])=="table" and salvo[lista] or {}
+  for _,it in ipairs(listaSalva) do
+   local c=sanearItem(tipo,it,type(it)=="table" and it.origem or nil,type(it)=="table" and type(it.id)=="string" and it.id or nil)
+   if c then
+    if porId[c.id] then
+     local atual=porId[c.id]
+     if atual.origem=="modelo" then
+      if tipo=="barra" then c.atual=math.clamp(inteiro(atual.atual,0,c.max,c.max),0,c.max);porId[c.id].atual=c.atual end
+      porId[c.id].id=c.id
+      if tipo=="barra" then atual.atual=c.atual end
+     else
+      for k,v in pairs(c) do atual[k]=v end
+     end
+    elseif c.origem=="proprio" then table.insert(f[lista],c) end
+   end
+  end
+ end
+ return f
+end
+
+local function lerChave(chave)
+ if not store then return nil end
+ local ok,v=false,nil
+ for tentativa=1,3 do
+  ok,v=pcall(function() return store:GetAsync(chave) end)
+  if ok then break end
+  task.wait(tentativa)
+ end
+ if ok and type(v)=="table" then return v end
+ return nil
+end
+local function carregarTudo()
+ local m=lerChave("modelo")
+ if m then
+  for tipo,lista in pairs(TIPO) do
+   for _,it in ipairs(type(m[lista])=="table" and m[lista] or {}) do
+    local c=sanearItem(tipo,it,"modelo",type(it)=="table" and type(it.id)=="string" and it.id or nil)
+    if c then table.insert(modelo[lista],c) end
+   end
+  end
+ end
+ local ini=lerChave("inimigos_"..tostring(donoId))
+ if ini then
+  for _,v in ipairs(ini) do
+   if type(v)=="table" and type(v.nome)=="string" then
+    local f={nome=v.nome,barras={},atributos={},pericias={},habilidades={},magias={}}
+    f.id=type(v.id)=="string" and v.id or ("INI_"..string.sub(Http:GenerateGUID(false):gsub("-",""),1,10))
+    for tipo,lista in pairs(TIPO) do
+     for _,it in ipairs(type(v[lista])=="table" and v[lista] or {}) do
+      local c=sanearItem(tipo,it,type(it)=="table" and it.origem or nil,type(it)=="table" and type(it.id)=="string" and it.id or nil)
+      if c then table.insert(f[lista],c) end
+     end
+    end
+    table.insert(inimigos,f)
+   end
+  end
+ end
+end
+task.spawn(function() pcall(carregarTudo) end)
+
+local function mestre(p) return p:GetAttribute("NexoraPapel")=="Mestre" end
+local function obterFicha(p)
+ local f=fichas[p]
+ if f then return f end
+ if carregando[p] then return nil end
+ carregando[p]=true
+ local nova=novaFicha(p.Name)
+ local salvo=lerChave("ficha_"..p.UserId)
+ if salvo then mesclar(nova,salvo) end
+ fichas[p]=nova
+ carregando[p]=nil
+ return nova
+end
+local function acharInimigo(id)
+ for _,f in ipairs(inimigos) do if f.id==id then return f end end
+ return nil
+end
+local function resolver(p,escopo,alvo)
+ escopo=tostring(escopo or "proprio")
+ if escopo=="modelo" then
+  if not mestre(p) then return nil,"Somente o Mestre edita o modelo." end
+  return "modelo",modelo
+ end
+ if escopo=="alvo" then
+  if not mestre(p) then return nil,"Somente o Mestre edita a ficha de outro." end
+  if type(alvo)=="string" and alvo~="" then
+   local ini=acharInimigo(alvo)
+   if not ini then return nil,"Inimigo nao encontrado." end
+   return "alvo",ini
+  end
+  local pl=Players:GetPlayerByUserId(tonumber(alvo) or 0)
+  if not pl or not NexoraContexto.authorize(pl) then return nil,"Player nao encontrado." end
+  local f=obterFicha(pl)
+  if not f then return nil,"Ficha carregando. Tente novamente." end
+  return "alvo",f
+ end
+ if mestre(p) then return nil,"O Mestre nao tem ficha propria." end
+ if not NexoraContexto.authorize(p) then return nil,"Sala nao autorizada." end
+ local f=obterFicha(p)
+ if not f then return nil,"Ficha carregando. Tente novamente." end
+ return "proprio",f
+end
+local function vista(f,escopo,alvo,nome)
+ return {nome=nome or f.nome,barras=f.barras,atributos=f.atributos,pericias=f.pericias,habilidades=f.habilidades,magias=f.magias,escopo=escopo,alvo=alvo}
+end
+local function avisar()
+ for _,pl in ipairs(Players:GetPlayers()) do
+  if NexoraContexto.authorize(pl) then pcall(function() avisoRE:FireClient(pl,{tipo="mudou"}) end) end
+ end
+end
+
+local function propagarModelo(lista,item,removido)
+ for p,f in pairs(fichas) do
+  if removido then
+   for i=#f[lista],1,-1 do
+    if f[lista][i].id==item.id and f[lista][i].origem=="modelo" then table.remove(f[lista],i) end
+   end
+  else
+   local achou=false
+   for _,it in ipairs(f[lista]) do
+    if it.id==item.id then
+     achou=true
+     for k,v in pairs(item) do if not (lista=="barras" and k=="atual") then it[k]=v end end
+     if lista=="barras" then it.atual=math.clamp(it.atual or 0,0,it.max or 0) end
+    end
+   end
+   if not achou then table.insert(f[lista],copiar(item)) end
+  end
+  salvarFicha(p)
+ end
+end
+
+local function aplicarItem(escopo,f,tipo,lista,dados)
+ local id=type(dados.id)=="string" and dados.id~="" and dados.id or nil
+ if id then
+  for i,it in ipairs(f[lista]) do
+   if it.id==id then
+    if escopo=="proprio" and it.origem=="modelo" and tipo~="barra" then return false,"Somente o Mestre altera itens do modelo." end
+    local novo=sanearItem(tipo,dados,it.origem,it.id)
+    if not novo then return false,"Preencha o nome." end
+    f[lista][i]=novo
+    if escopo=="modelo" then propagarModelo(lista,novo,false) end
+    salvarAlvo(escopo,f)
+    return true,novo
+   end
+  end
+ end
+ if #f[lista]>=LIMITE[lista] then return false,"Limite de itens atingido." end
+ local origem=(escopo=="modelo") and "modelo" or "proprio"
+ local novo=sanearItem(tipo,dados,origem,nil)
+ if not novo then return false,"Preencha o nome." end
+ table.insert(f[lista],novo)
+ if escopo=="modelo" then propagarModelo(lista,novo,false) end
+ salvarAlvo(escopo,f)
+ return true,novo
+end
+local function removerItem(escopo,f,lista,id)
+ if type(id)~="string" then return false,"Item invalido." end
+ for i,it in ipairs(f[lista]) do
+  if it.id==id then
+   if escopo=="proprio" and it.origem=="modelo" then return false,"Somente o Mestre remove itens do modelo." end
+   table.remove(f[lista],i)
+   if escopo=="modelo" then propagarModelo(lista,it,true) end
+   salvarAlvo(escopo,f)
+   return true
+  end
+ end
+ return false,"Item nao encontrado."
+end
+local function acharItem(lista,id)
+ for _,it in ipairs(lista) do if it.id==id then return it end end
+ return nil
+end
+local function rolarFormula(formula)
+ local t=limpar(tostring(formula or ""),30) or ""
+ local q,d,bonus=t:lower():match("^(%d*)d(%d+)%s*([%+%-]?%s*%d*)%s*$")
+ if not q then return nil end
+ local n=math.max(1,math.min(30,tonumber(q=="" and "1" or q) or 1))
+ local lados=math.max(2,math.min(1000,tonumber(d) or 20))
+ local b=tonumber((bonus or ""):gsub("%s","")) or 0
+ local total=b
+ local dados={}
+ for _=1,n do local r=math.random(1,lados);total=total+r;table.insert(dados,r) end
+ return {total=total,dados=dados,bonus=b,texto=tostring(n).."d"..tostring(lados)..(b~=0 and ((b>0 and "+" or "")..tostring(b)) or "")}
+end
+
+ctlRF.OnServerInvoke=function(p,acao,a)
+ if not NexoraContexto.authorize(p) then return {erro="Sala nao autorizada."} end
+ a=type(a)=="table" and a or {}
+ if acao=="criarInimigo" then
+  if not mestre(p) then return {erro="Somente o Mestre cria inimigos."} end
+  if #inimigos>=100 then return {erro="Limite de 100 inimigos."} end
+  local nome=limpar(tostring(a.nome or ""),40)
+  if not nome or nome=="" then nome="Inimigo "..tostring(#inimigos+1) end
+  local f=novaFicha(nome)
+  f.id="INI_"..string.sub(Http:GenerateGUID(false):gsub("-",""),1,10)
+  table.insert(inimigos,f)
+  salvarInimigos();avisar()
+  return {ok=true,ficha=vista(f,"alvo",f.id)}
+ end
+ if acao=="excluirInimigo" then
+  if not mestre(p) then return {erro="Somente o Mestre exclui inimigos."} end
+  for i,f in ipairs(inimigos) do
+   if f.id==a.id then table.remove(inimigos,i);salvarInimigos();avisar();return {ok=true} end
+  end
+  return {erro="Inimigo nao encontrado."}
+ end
+ if acao=="rolar" then
+  local escopo,f,err=resolver(p,a.escopo,a.alvo)
+  if not escopo then return {erro=err} end
+  if a.tipo=="pericia" then
+   local pe=acharItem(f.pericias,tostring(a.id or ""))
+   if not pe then return {erro="Pericia nao encontrada."} end
+   local atr=acharItem(f.atributos,pe.atributo)
+   local bonus=(atr and atr.valor or 0)+pe.bonus
+   local dado=math.random(1,20)
+   return {ok=true,resultado={titulo=pe.nome,dado=dado,total=dado+bonus,bonus=bonus,atributo=atr and atr.nome or "",detalhe="d20: "..dado.." + "..bonus}}
+  elseif a.tipo=="magia" then
+   local ma=acharItem(f.magias,tostring(a.id or ""))
+   if not ma then return {erro="Magia nao encontrada."} end
+   local formula=ma.dano
+   if a.nivel==2 and ma.d2~="" then formula=ma.d2 elseif a.nivel==3 and ma.d3~="" then formula=ma.d3 end
+   local r=rolarFormula(formula)
+   if not r then return {erro="Dano da magia invalido (use XdY+Z)."} end
+   return {ok=true,resultado={titulo=ma.nome,dado=r.texto,total=r.total,bonus=r.bonus,detalhe="Dano ("..r.texto.."): "..table.concat(r.dados,", ")}}
+  end
+  return {erro="Tipo de rolagem invalido."}
+ end
+ local escopo,f,err=resolver(p,a.escopo,a.alvo)
+ if not escopo then return {erro=err} end
+ if acao=="item" then
+  local lista=TIPO[tostring(a.tipo or "")]
+  if not lista then return {erro="Tipo invalido."} end
+  local ok,res=aplicarItem(escopo,f,tostring(a.tipo),lista,type(a.dados)=="table" and a.dados or {})
+  if not ok then return {erro=res} end
+  avisar()
+  return {ok=true,ficha=vista(f,escopo,escopo=="proprio" and p.UserId or a.alvo)}
+ elseif acao=="remover" then
+  local lista=TIPO[tostring(a.tipo or "")]
+  if not lista then return {erro="Tipo invalido."} end
+  local ok,erro=removerItem(escopo,f,lista,tostring(a.id or ""))
+  if not ok then return {erro=erro} end
+  avisar()
+  return {ok=true,ficha=vista(f,escopo,escopo=="proprio" and p.UserId or a.alvo)}
+ elseif acao=="nome" then
+  if escopo=="modelo" then return {erro="O modelo nao tem nome proprio."} end
+  local nome=limpar(tostring(a.nome or ""),40)
+  if not nome or nome=="" then return {erro="Informe um nome."} end
+  f.nome=nome
+  salvarAlvo(escopo,f)
+  avisar()
+  return {ok=true,ficha=vista(f,escopo,escopo=="proprio" and p.UserId or a.alvo)}
+ end
+ return {erro="Acao invalida."}
+end
+
+dadosRF.OnServerInvoke=function(p,acao,a)
+ if not NexoraContexto.authorize(p) then return {erro="Sala nao autorizada."} end
+ a=type(a)=="table" and a or {}
+ if acao=="lista" then
+  if not mestre(p) then return {erro="Somente o Mestre ve a lista."} end
+  local players={}
+  for _,pl in ipairs(Players:GetPlayers()) do
+   if NexoraContexto.authorize(pl) and pl.UserId~=donoId then table.insert(players,{id=pl.UserId,nome=pl.Name}) end
+  end
+  local ini={}
+  for _,f in ipairs(inimigos) do table.insert(ini,{id=f.id,nome=f.nome}) end
+  return {players=players,inimigos=ini}
+ end
+ local escopo,f,err=resolver(p,a.escopo or "proprio",a.alvo)
+ if not escopo then return {erro=err} end
+ if escopo=="modelo" then return vista(f,"modelo",nil,"Modelo de todos os Players") end
+ return vista(f,escopo,escopo=="proprio" and p.UserId or a.alvo)
+end
+
+Players.PlayerRemoving:Connect(function(p)
+ local f=fichas[p]
+ if f then salvarFicha(p) end
+ fichas[p]=nil
+end)
+game:BindToClose(function()
+ for p in pairs(fichas) do pcall(salvarFicha,p) end
+end)
+print("[Nexora] FichaUniversal (embutida) V1.2.1 pronto (sistema "..tostring(NexoraContexto.room.sistema)..")")
+ end
  return
 end
 --[[

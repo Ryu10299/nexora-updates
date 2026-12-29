@@ -1,29 +1,27 @@
-# Nexora V1.1 Oficial (5.1.0)
+# Nexora V1.2 Oficial (5.2.1)
 
-Arquivos oficiais do Nexora Tabletop, linha **V1.1 Oficial** (semver 5.1.0, acima da 5.0.0 para o instalador aceitar como atualização).
+Arquivos oficiais do Nexora Tabletop, linha **V1.2 Oficial** (semver 5.2.1). Sao **35 scripts** — os mesmos nomes de instancia da V1.1/5.1.0 — e **nenhum arquivo novo**. A Ficha Universal agora vive dentro do **FichaServer** e do **FichaGui**, entao o botao **Atualizar** do plugin instala tudo sozinho, sem criar nada na mao.
 
-## O que mudou nesta versão
-- **Painel Map com duas seções**: "CENAS · MINHAS PASTAS" (pastas/cenas, como antes) e "MAPAS · PLACES MESA".
-- A seção **MAPAS** lista **somente places chamadas `Mesa`, `Mesa 2`, `Mesa 3`...** (o nome real é consultado no Roblox). Clicar num mapa leva a sala inteira (até 12 jogadores) para lá, salvando a cena atual antes.
-- Place nova chamada `Mesa 3` aparece sozinha: basta abrir nela uma vez com o pacote instalado (o servidor dela se registra). `NEXORA_CONFIG.MapaPlaces` continua existindo como atalho garantido, agora com nome `Mesa N`.
-- **Privacidade**: os catálogos de modelos (`3DModelos`) e pistas (`Pistas`) agora são filtrados **no servidor** por dono. Player só vê/cria o que ele mesmo importou; o Mestre vê tudo. Player não consegue mais colocar no mapa um modelo importado pelo Mestre (spawn bloqueado no servidor).
-- **Sistemas**: a ficha atual passou a se chamar **Ordem Paranormal 1** e foi criada a **Ficha Universal** (placeholder: painel avisa que a ficha genérica vem depois). Ao criar uma mesa aparece **Selecionar Sistema** com exatamente 2 opções: Ordem Paranormal 1 / Ficha Universal.
-- **Mestre não tem ficha própria** em nenhum sistema: a lista de fichas do Mestre mostra só os Players (e inimigos da Ordem Paranormal 1); bloqueado no servidor criar/editar/rolar ficha do Mestre.
-- Versão renomeada para **V1.1 Oficial** (semver 5.1.0).
+## Por que mudou (5.2.0 -> 5.2.1)
+- Na 5.2.0 a Ficha Universal eram dois arquivos novos (`FichaUniversalServer` e `FichaUniversalGui`). O plugin de atualizacao so substitui scripts que ja existem, entao esses dois nunca eram criados e a Ficha Universal nao aparecia.
+- Agora o codigo dos dois foi **embutido no FichaServer e no FichaGui**: se a sala e do sistema **Ficha Universal**, eles rodam a parte universal e saem; se e **Ordem Paranormal 1**, rodam a ficha de sempre.
+- Se voce criou `FichaUniversalServer`/`FichaUniversalGui` na mao (pacote 5.2.0), o proprio pacote **desliga e apaga** essas copias antigas para nao rodar duas vezes. Pode apagar tambem, se preferir.
 
-## Como os mapas "Mesa" funcionam
-1. Crie a place na mesma experiência e publique o pacote nela (instalador do Studio).
-2. Dê à place o nome exato `Mesa 3` (ou `Mesa 4`...).
-3. Abra a place uma vez (no Studio com API ligada ou publicada) para ela se registrar.
-4. No painel Map do Mestre, a place aparece na seção MAPAS. Se quiser garantir sem abrir antes, adicione o ID em `NEXORA_CONFIG.MapaPlaces`.
+## O que a V1.2 tem
+- **Ficha Universal basica**: barras (atual/maximo com − e +), atributos, pericias **ligadas a atributos** (d20 + atributo + bonus), habilidades (nome e descricao) e magias (nome, elemento, dano, descricao, dano 1/2/3 e **pericia usada** escolhida entre as pericias da ficha).
+- **Editar Ficha** (canto do quadro): Mestre cria/edita/exclui itens; o que ele poe no **Modelo (todos os Players)** aparece para todos os Players; o que edita na ficha de um Player ou de um inimigo fica so naquele alvo. Player edita so a propria ficha.
+- **Botao Ini** do Mestre nos dois sistemas: cria/edita fichas de inimigos (na Ordem Paranormal 1 a ficha de inimigo de sempre; na Ficha Universal, ficha universal que nasce copiando o modelo da sala).
+- **Criar mesa**: botao **Sistema** abre as 2 opcoes (Ordem Paranormal 1 / Ficha Universal); e obrigatorio escolher.
+- **Mapas**: a lista mostra as places de mesa mesmo quando o Roblox nao informa o nome (Mesa 2/3/4 entram pelo registro automatico da place, por `MapaPlaces` ou pelo botao **+ Mapa** com o ID da place).
+- Removido o botao **Importar V4.2**; cabecalho/Guide centralizado e itens alinhados.
 
-Outras regras:
-- Só aparecem places cujo nome seja `Mesa` ou `Mesa N` (N numérico). Outros nomes são ignorados.
-- A `MesaPlaceId` sempre aparece. O `LobbyPlaceId` nunca aparece.
-- O Registro usa o DataStore `Nexora_Mapas_v1` (chave `places`).
+## Instalacao
+1. No plugin, clique em **Atualizar** (version.json 5.2.1, 35 arquivos). Nada de criar Script/LocalScript novo.
+2. Se aparecer aviso de `FichaUniversalServer`/`FichaUniversalGui` antigos, e so apagar esses dois — o resto segue normalmente.
+3. Entre pelo Lobby, crie ou abra a mesa e escolha o Sistema.
 
-## Observações e limitações
-- Validação feita apenas fora do Roblox (sintaxe de todos os arquivos e simulação das regras de sessão). **Não houve teste real no Roblox** — nem GPU/visual, nem mouse/toque, nem partida com dois PCs.
-- As listas de catálogo são filtradas no servidor. As pastas-fonte `3DModelos`/`Pistas` continuam no workspace (os clientes precisam delas para desenhar tokens/pistas colocadas no mapa) e seguem ocultas visualmente pelo cliente; um cliente modificado ainda poderia inspecioná-las. O bloqueio de spawn/cópia de modelo de outro dono é feito no servidor.
-- A Ficha Universal é um placeholder: sala criada com ela abre um painel informativo; a ficha genérica será detalhada em versão futura (o FichaServer não cria ficha de Ordem nesse sistema).
-- Nomes de arquivos e instâncias permanecem iguais aos da 5.0.0; basta substituir os 35 scripts pelos enviados no ZIP.
+## Observacoes e limitacoes
+- Validacao somente fora do Roblox (sintaxe dos 35 arquivos e conferencia do version.json). **Nao houve teste real no Roblox** (visual, mouse/toque, GPU, partida com dois PCs).
+- O + Mapa guarda o ID no DataStore `Nexora_Mapas_v1` (chave `places`); a place precisa estar na mesma experiencia e com o pacote instalado.
+- A Ficha Universal grava modelo, fichas e inimigos no armazenamento da sala (`fichauniversal`); sem DataStore ativo vale so para a sessao.
+- Edicoes do Mestre chegam aos Players pelo aviso do servidor quando o quadro esta aberto; quem estiver fechado ve ao abrir.

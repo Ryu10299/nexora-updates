@@ -1,6 +1,6 @@
--- Nexora V1.1 Oficial 5.1.0 | configuracao central
+-- Nexora V1.2 Oficial 5.2.1 | configuracao central
 local C={
- Linha="V1.1 Oficial", Versao="5.1.0",
+ Linha="V1.2 Oficial", Versao="5.2.1",
  LobbyPlaceId=123377535533580, -- place inicial da mesma experiencia; diferente da MesaPlaceId
  MesaPlaceId=97323300672211, -- place de mesa (mapa principal) da mesma experiencia; diferente da LobbyPlaceId
  SystemId="ordem_paranormal_1", MaxPlayers=12,

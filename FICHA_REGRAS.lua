@@ -1,4 +1,4 @@
--- Nexora V1.1 Oficial 5.1.0
+-- Nexora V1.2 Oficial 5.2.1
 -- TIPO: ModuleScript | ONDE: ReplicatedStorage | NOME: FichaRegras
 -- Regras compartilhadas: atributos, pericias, fotos, combate e historico.
 local R={}

@@ -1,4 +1,4 @@
--- Nexora V1.1 Oficial 5.1.0 | importacao explicita, fontes antigas somente leitura
+-- Nexora V1.2 Oficial 5.2.1 | importacao explicita, fontes antigas somente leitura
 local DS=game:GetService("DataStoreService")
 local X=require(script.Parent.SalaContexto)
 local U=require(script.Parent.NexoraUtil)
